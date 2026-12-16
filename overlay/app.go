@@ -135,6 +135,10 @@ func (a *App) startup(ctx context.Context) {
 	a.startTicker()
 }
 
+func (a *App) domReady(ctx context.Context) {
+	applyFloatingWindowStyle("Agy Pet")
+}
+
 func (a *App) shutdown(ctx context.Context) {
 	close(a.stopCh)
 	if a.watcher != nil {

@@ -1,0 +1,71 @@
+//go:build windows
+
+package main
+
+import (
+	"syscall"
+	"unsafe"
+)
+
+var (
+	user32                  = syscall.NewLazyDLL("user32.dll")
+	dwmapi                  = syscall.NewLazyDLL("dwmapi.dll")
+	procFindWindowW         = user32.NewProc("FindWindowW")
+	procGetWindowLongPtrW   = user32.NewProc("GetWindowLongPtrW")
+	procSetWindowLongPtrW   = user32.NewProc("SetWindowLongPtrW")
+	procSetWindowPos        = user32.NewProc("SetWindowPos")
+	procShowWindow          = user32.NewProc("ShowWindow")
+	procDwmSetWindowAttr    = dwmapi.NewProc("DwmSetWindowAttribute")
+)
+
+const (
+	gwlExStyle = ^uintptr(19) // -20 (GWL_EXSTYLE)
+
+	wsExToolWindow = uintptr(0x00000080)
+	wsExAppWindow  = uintptr(0x00040000)
+
+	swHide           = uintptr(0)
+	swShowNoActivate = uintptr(4)
+
+	swpNoSize       = uintptr(0x0001)
+	swpNoMove       = uintptr(0x0002)
+	swpNoZOrder     = uintptr(0x0004)
+	swpNoActivate   = uintptr(0x0010)
+	swpFrameChanged = uintptr(0x0020)
+
+	dwmwaWindowCornerPreference = uintptr(33)
+	dwmwcpDoNotRound            = uint32(1)
+)
+
+func applyFloatingWindowStyle(title string) {
+	titlePtr, err := syscall.UTF16PtrFromString(title)
+	if err != nil {
+		return
+	}
+	hwnd, _, _ := procFindWindowW.Call(0, uintptr(unsafe.Pointer(titlePtr)))
+	if hwnd == 0 {
+		return
+	}
+
+	exStyle, _, _ := procGetWindowLongPtrW.Call(hwnd, gwlExStyle)
+	newStyle := (exStyle &^ wsExAppWindow) | wsExToolWindow
+
+	procShowWindow.Call(hwnd, swHide)
+	procSetWindowLongPtrW.Call(hwnd, gwlExStyle, newStyle)
+	procSetWindowPos.Call(
+		hwnd,
+		0,
+		0, 0, 0, 0,
+		swpNoMove|swpNoSize|swpNoZOrder|swpNoActivate|swpFrameChanged,
+	)
+
+	cornerPref := dwmwcpDoNotRound
+	procDwmSetWindowAttr.Call(
+		hwnd,
+		dwmwaWindowCornerPreference,
+		uintptr(unsafe.Pointer(&cornerPref)),
+		unsafe.Sizeof(cornerPref),
+	)
+
+	procShowWindow.Call(hwnd, swShowNoActivate)
+}
