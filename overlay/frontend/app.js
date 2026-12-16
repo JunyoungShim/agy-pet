@@ -60,8 +60,8 @@ function renderPet(snap) {
   const pet = snap.activePet;
   const stateName = eff.state || 'idle';
 
-  // Bubble
-  if (cfg.showBubble) {
+  // Bubble: show only during active/noteworthy states (hide in idle/sleeping)
+  if (cfg.showBubble && stateName !== 'idle' && stateName !== 'sleeping') {
     bubbleEl.classList.remove('hidden');
     badgeEl.className = `badge ${stateName}`;
     bubbleTextEl.textContent = formatBubbleText(eff);
