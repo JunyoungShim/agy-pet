@@ -1,0 +1,39 @@
+{
+  "id": "pixel-cat",
+  "name": "Agy Cat",
+  "mode": "spritesheet",
+  "frameWidth": 32,
+  "frameHeight": 32,
+  "states": {
+    "idle": {
+      "sprite": "idle.png",
+      "frames": 4,
+      "fps": 2
+    },
+    "working": {
+      "sprite": "working.png",
+      "frames": 4,
+      "fps": 6
+    },
+    "needs_input": {
+      "sprite": "needs_input.png",
+      "frames": 4,
+      "fps": 6
+    },
+    "success": {
+      "sprite": "success.png",
+      "frames": 4,
+      "fps": 5
+    },
+    "error": {
+      "sprite": "error.png",
+      "frames": 2,
+      "fps": 4
+    },
+    "sleeping": {
+      "sprite": "sleeping.png",
+      "frames": 2,
+      "fps": 1
+    }
+  }
+}

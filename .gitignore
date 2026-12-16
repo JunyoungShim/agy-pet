@@ -1,0 +1,9 @@
+node_modules/
+overlay/build/bin/
+bin/*.exe
+bin/agy-pet-overlay-*
+*.log
+.DS_Store
+Thumbs.db
+*.tmp
+.tmp/

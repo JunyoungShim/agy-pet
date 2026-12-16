@@ -1,0 +1,9 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "agy-pet-overlay",
+  "outputfilename": "agy-pet-overlay",
+  "frontend:dir": "frontend",
+  "author": {
+    "name": "junyoung"
+  }
+}
