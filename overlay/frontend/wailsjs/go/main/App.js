@@ -10,6 +10,10 @@ export function Hide() {
   return window['go']['main']['App']['Hide']();
 }
 
+export function ResizeAnchored(arg1, arg2) {
+  return window['go']['main']['App']['ResizeAnchored'](arg1, arg2);
+}
+
 export function SavePosition() {
   return window['go']['main']['App']['SavePosition']();
 }

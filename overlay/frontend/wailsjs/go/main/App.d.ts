@@ -6,6 +6,8 @@ export function GetSnapshot():Promise<main.Snapshot>;
 
 export function Hide():Promise<void>;
 
+export function ResizeAnchored(arg1:number,arg2:number):Promise<void>;
+
 export function SavePosition():Promise<void>;
 
 export function SelectPet(arg1:string):Promise<main.Snapshot>;

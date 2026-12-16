@@ -530,6 +530,27 @@ func (a *App) UpdateConfig(patch map[string]interface{}) Snapshot {
 	return snap
 }
 
+func (a *App) ResizeAnchored(newW, newH int) {
+	if a.ctx == nil || newW < 36 || newH < 36 {
+		return
+	}
+	oldW, oldH := runtime.WindowGetSize(a.ctx)
+	if oldW == newW && oldH == newH {
+		return
+	}
+	x, y := runtime.WindowGetPosition(a.ctx)
+	newX := x + (oldW-newW)/2
+	newY := y + (oldH - newH)
+	if newX < 0 {
+		newX = 0
+	}
+	if newY < 0 {
+		newY = 0
+	}
+	runtime.WindowSetSize(a.ctx, newW, newH)
+	runtime.WindowSetPosition(a.ctx, newX, newY)
+}
+
 func (a *App) SavePosition() {
 	if a.ctx == nil {
 		return

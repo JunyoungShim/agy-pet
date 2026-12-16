@@ -47,8 +47,10 @@ func main() {
 
 	err := wails.Run(&options.App{
 		Title:             "Agy Pet",
-		Width:             240,
-		Height:            220,
+		Width:             80,
+		Height:            80,
+		MinWidth:          36,
+		MinHeight:         36,
 		DisableResize:     true,
 		Frameless:         true,
 		AlwaysOnTop:       true,

@@ -15,6 +15,8 @@ const STATE_LABELS = {
 let currentSnap = null;
 let frameTimer = null;
 let frameIndex = 0;
+let lastDrawW = 64;
+let lastDrawH = 64;
 
 const stageEl = document.getElementById('stage');
 const bubbleEl = document.getElementById('bubble');
@@ -44,6 +46,21 @@ function formatBubbleText(eff) {
     text += ` (${eff.activeCount})`;
   }
   return text;
+}
+
+function syncWindowBounds(menuOpen = !menuEl.classList.contains('hidden')) {
+  const bubbleVisible = !bubbleEl.classList.contains('hidden');
+  let w = lastDrawW + 8;
+  let h = lastDrawH + 8;
+  if (bubbleVisible) {
+    w = Math.max(lastDrawW + 16, 176);
+    h = lastDrawH + 42;
+  }
+  if (menuOpen) {
+    w = Math.max(w, 196);
+    h = Math.max(h, 224);
+  }
+  goApi()?.ResizeAnchored(Math.round(w), Math.round(h));
 }
 
 function stopAnimation() {
@@ -76,9 +93,13 @@ function renderPet(snap) {
   const fh = Number(pet.frameHeight) || 32;
   const drawW = fw * scale;
   const drawH = fh * scale;
+  lastDrawW = drawW;
+  lastDrawH = drawH;
 
   spriteEl.style.width = `${drawW}px`;
   spriteEl.style.height = `${drawH}px`;
+
+  syncWindowBounds();
 
   stopAnimation();
   frameIndex = 0;
@@ -137,20 +158,22 @@ function renderMenu(snap) {
   btnTopmost.classList.toggle('active', Boolean(cfg.alwaysOnTop));
 }
 
-// Context menu interactions
-stageEl.addEventListener('contextmenu', (e) => {
+// Context menu interactions (only directly on pet)
+petWrapEl.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   menuEl.classList.toggle('hidden');
+  syncWindowBounds();
 });
 
 document.addEventListener('click', (e) => {
-  if (!menuEl.contains(e.target)) {
+  if (!menuEl.contains(e.target) && !menuEl.classList.contains('hidden')) {
     menuEl.classList.add('hidden');
+    syncWindowBounds(false);
   }
 });
 
 // Save window position after drag
-stageEl.addEventListener('mouseup', () => {
+petWrapEl.addEventListener('mouseup', () => {
   setTimeout(() => {
     goApi()?.SavePosition();
   }, 150);
@@ -159,17 +182,20 @@ stageEl.addEventListener('mouseup', () => {
 document.querySelectorAll('.menu-row button[data-scale]').forEach((btn) => {
   btn.addEventListener('click', async () => {
     menuEl.classList.add('hidden');
+    syncWindowBounds(false);
     await goApi()?.UpdateConfig({ scale: Number(btn.dataset.scale) });
   });
 });
 
 btnBubble.addEventListener('click', async () => {
   menuEl.classList.add('hidden');
+  syncWindowBounds(false);
   await goApi()?.UpdateConfig({ showBubble: !currentSnap?.config?.showBubble });
 });
 
 btnTopmost.addEventListener('click', async () => {
   menuEl.classList.add('hidden');
+  syncWindowBounds(false);
   await goApi()?.UpdateConfig({ alwaysOnTop: !currentSnap?.config?.alwaysOnTop });
 });
 
