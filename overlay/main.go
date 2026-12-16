@@ -18,7 +18,7 @@ import (
 var assets embed.FS
 
 func defaultDataDir() string {
-	if env := os.Getenv("PLUGIN_DATA"); env != "" {
+	if env := os.Getenv("AGY_PET_DATA_DIR"); env != "" {
 		return env
 	}
 	home, _ := os.UserHomeDir()
@@ -63,6 +63,12 @@ func main() {
 		OnStartup:  app.startup,
 		OnDomReady: app.domReady,
 		OnShutdown: app.shutdown,
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "com.agy-pet.overlay.single-instance",
+			OnSecondInstanceLaunch: func(secondInstanceData options.SecondInstanceData) {
+				app.bringToFront()
+			},
+		},
 		Bind: []interface{}{
 			app,
 		},

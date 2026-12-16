@@ -143,6 +143,19 @@ func (a *App) domReady(ctx context.Context) {
 	applyFloatingWindowStyle("Agy Pet")
 }
 
+func (a *App) bringToFront() {
+	if a.ctx == nil {
+		return
+	}
+	cfg := a.readConfig()
+	if !cfg.Visible {
+		cfg.Visible = true
+		_ = a.writeConfig(cfg)
+	}
+	runtime.WindowShow(a.ctx)
+	a.emitSnapshot()
+}
+
 func (a *App) shutdown(ctx context.Context) {
 	close(a.stopCh)
 	if a.watcher != nil {

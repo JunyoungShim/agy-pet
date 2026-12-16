@@ -25,7 +25,7 @@ function makeTempDir() {
 function runHook(dataDir, payload) {
   return spawnSync(process.execPath, [HOOK_PATH], {
     input: JSON.stringify(payload),
-    env: { ...process.env, PLUGIN_DATA: dataDir },
+    env: { ...process.env, AGY_PET_DATA_DIR: dataDir },
     encoding: 'utf8',
   });
 }
@@ -221,7 +221,7 @@ test('cli/agy-pet.mjs supports list, select, scale, status, and off', () => {
   const dataDir = makeTempDir();
   const runCli = (args) =>
     spawnSync(process.execPath, [CLI_PATH, ...args], {
-      env: { ...process.env, PLUGIN_DATA: dataDir },
+      env: { ...process.env, AGY_PET_DATA_DIR: dataDir },
       encoding: 'utf8',
     });
 

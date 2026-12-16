@@ -4,8 +4,6 @@
       "command": "node",
       "args": [
         "${PLUGIN_ROOT}/server/mcp.mjs",
-        "--data-dir",
-        "${PLUGIN_DATA}",
         "--plugin-root",
         "${PLUGIN_ROOT}"
       ]

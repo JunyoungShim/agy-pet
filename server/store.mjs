@@ -32,8 +32,8 @@ export function resolveDataDir(explicitDir) {
   if (explicitDir && explicitDir.trim()) {
     return path.resolve(explicitDir.trim());
   }
-  if (process.env.PLUGIN_DATA && process.env.PLUGIN_DATA.trim()) {
-    return path.resolve(process.env.PLUGIN_DATA.trim());
+  if (process.env.AGY_PET_DATA_DIR && process.env.AGY_PET_DATA_DIR.trim()) {
+    return path.resolve(process.env.AGY_PET_DATA_DIR.trim());
   }
   return path.join(os.homedir(), '.gemini', 'config', 'plugin-data', 'agy-pet');
 }
