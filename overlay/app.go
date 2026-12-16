@@ -124,6 +124,10 @@ func (a *App) startup(ctx context.Context) {
 	_ = os.WriteFile(filepath.Join(a.dataDir, "overlay.pid"), []byte(strconv.Itoa(os.Getpid())), 0o644)
 
 	cfg := a.readConfig()
+	if !cfg.Visible {
+		cfg.Visible = true
+		_ = a.writeConfig(cfg)
+	}
 	runtime.WindowSetAlwaysOnTop(ctx, cfg.AlwaysOnTop)
 	if cfg.Position.X >= 0 && cfg.Position.Y >= 0 {
 		runtime.WindowSetPosition(ctx, cfg.Position.X, cfg.Position.Y)

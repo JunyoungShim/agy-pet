@@ -1,8 +1,8 @@
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { launchOverlay, readOverlayPid, stopOverlay } from './overlay.mjs';
 import {
   addCustomPet,
   computeEffectiveState,
@@ -39,84 +39,6 @@ function parseArgs(argv) {
 
 const { dataDir: DATA_DIR, pluginRoot: PLUGIN_ROOT } = parseArgs(process.argv.slice(2));
 ensureDir(DATA_DIR);
-
-function resolveOverlayBinary() {
-  const ext = process.platform === 'win32' ? '.exe' : '';
-  const platformName = `agy-pet-overlay-${process.platform}-${process.arch}${ext}`;
-  const candidates = [
-    path.join(PLUGIN_ROOT, 'bin', platformName),
-    path.join(PLUGIN_ROOT, 'bin', `agy-pet-overlay${ext}`),
-    path.join(PLUGIN_ROOT, 'overlay', 'build', 'bin', `agy-pet-overlay${ext}`),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
-function readOverlayPid() {
-  const pidPath = path.join(DATA_DIR, 'overlay.pid');
-  try {
-    const raw = fs.readFileSync(pidPath, 'utf8').trim();
-    const pid = Number(raw);
-    if (!Number.isInteger(pid) || pid <= 0) return null;
-    process.kill(pid, 0);
-    return pid;
-  } catch {
-    return null;
-  }
-}
-
-function launchOverlay() {
-  const existingPid = readOverlayPid();
-  if (existingPid) {
-    return { launched: false, alreadyRunning: true, pid: existingPid };
-  }
-
-  const binPath = resolveOverlayBinary();
-  if (!binPath) {
-    return {
-      launched: false,
-      alreadyRunning: false,
-      error: `Overlay binary not found for ${process.platform}-${process.arch} under ${path.join(PLUGIN_ROOT, 'bin')}.`,
-    };
-  }
-
-  const assetsDir = path.join(PLUGIN_ROOT, 'assets', 'pets');
-  const child = spawn(binPath, ['--data-dir', DATA_DIR, '--assets-dir', assetsDir], {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: false,
-  });
-  child.unref();
-  return { launched: true, alreadyRunning: false, pid: child.pid, binary: binPath };
-}
-
-function stopOverlay() {
-  const pid = readOverlayPid();
-  const pidPath = path.join(DATA_DIR, 'overlay.pid');
-  if (!pid) {
-    try {
-      if (fs.existsSync(pidPath)) fs.unlinkSync(pidPath);
-    } catch {
-      // ignore
-    }
-    return { stopped: false, reason: 'not_running' };
-  }
-  try {
-    process.kill(pid, 'SIGTERM');
-  } catch {
-    // ignore
-  }
-  try {
-    if (fs.existsSync(pidPath)) fs.unlinkSync(pidPath);
-  } catch {
-    // ignore
-  }
-  return { stopped: true, pid };
-}
 
 const TOOLS = [
   {
@@ -207,13 +129,13 @@ function handleToolCall(name, args = {}) {
   switch (name) {
     case 'pet_show': {
       writeConfig(DATA_DIR, { visible: true });
-      const launch = launchOverlay();
+      const launch = launchOverlay(PLUGIN_ROOT, DATA_DIR);
       return okResult({ visible: true, ...launch });
     }
 
     case 'pet_hide': {
       writeConfig(DATA_DIR, { visible: false });
-      const stopped = stopOverlay();
+      const stopped = stopOverlay(DATA_DIR);
       return okResult({ visible: false, ...stopped });
     }
 
@@ -221,7 +143,7 @@ function handleToolCall(name, args = {}) {
       const config = readConfig(DATA_DIR);
       const state = readState(DATA_DIR);
       const effective = computeEffectiveState(state, config);
-      const overlayPid = readOverlayPid();
+      const overlayPid = readOverlayPid(DATA_DIR);
       return okResult({
         effective,
         config,
@@ -305,7 +227,7 @@ function handleMessage(msg) {
       // Auto-launch overlay if configured
       const cfg = readConfig(DATA_DIR);
       if (cfg.visible && cfg.autoLaunch) {
-        launchOverlay();
+        launchOverlay(PLUGIN_ROOT, DATA_DIR);
       }
       send({
         jsonrpc: '2.0',
