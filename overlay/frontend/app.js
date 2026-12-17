@@ -614,7 +614,18 @@ const btnCancelUpload = document.getElementById('btn-cancel-upload');
 const chkBubble = document.getElementById('chk-bubble');
 const chkTopmost = document.getElementById('chk-topmost');
 const chkFollow = document.getElementById('chk-follow');
-const selLanguage = document.getElementById('sel-language');
+const btnLangMenu = document.getElementById('btn-lang-menu');
+const langPillLabel = document.getElementById('lang-pill-label');
+const langPopover = document.getElementById('lang-popover');
+const langOptionBtns = Array.from(document.querySelectorAll('.lang-option'));
+
+const LANG_PILL_LABELS = {
+  auto: 'Auto',
+  ko: '한국어',
+  en: 'EN',
+  ja: '日本語',
+  zh: '中文',
+};
 
 function switchTab(tab) {
   const isUsage = tab === 'usage';
@@ -804,8 +815,12 @@ function renderSettings(snap) {
   chkBubble.checked = Boolean(cfg.showBubble);
   chkTopmost.checked = Boolean(cfg.alwaysOnTop);
   chkFollow.checked = cfg.followCursor !== false;
-  if (selLanguage) {
-    selLanguage.value = cfg.language || 'auto';
+  const activeLang = cfg.language || 'auto';
+  if (langPillLabel) {
+    langPillLabel.textContent = LANG_PILL_LABELS[activeLang] || 'Auto';
+  }
+  for (const opt of langOptionBtns) {
+    opt.classList.toggle('active', opt.dataset.lang === activeLang);
   }
 
   const collapsed = Boolean(cfg.petPickerCollapsed);
@@ -816,7 +831,7 @@ function renderSettings(snap) {
 function updateSliderVisual(pct) {
   scaleValueEl.textContent = `${pct}%`;
   const ratio = ((pct - 50) / (300 - 50)) * 100;
-  scaleSlider.style.background = `linear-gradient(to right, #60a5fa 0%, #60a5fa ${ratio}%, #2e2e36 ${ratio}%, #2e2e36 100%)`;
+  scaleSlider.style.background = `linear-gradient(to right, var(--accent, #60a5fa) 0%, var(--accent, #60a5fa) ${ratio}%, var(--track-bg, #2e2e36) ${ratio}%, var(--track-bg, #2e2e36) 100%)`;
 }
 
 function escapeHtml(str) {
@@ -905,14 +920,33 @@ function initPanelMode(snap, initialTab) {
     if (next) renderSettings(next);
   });
 
-  if (selLanguage) {
-    selLanguage.addEventListener('change', async () => {
-      const next = await goApi()?.UpdateConfig({ language: selLanguage.value });
-      if (next) {
-        renderSettings(next);
-        if (!tabUsagePane.classList.contains('hidden')) {
-          loadUsage();
+  if (btnLangMenu && langPopover) {
+    btnLangMenu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      langPopover.classList.toggle('hidden');
+    });
+    for (const opt of langOptionBtns) {
+      opt.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        langPopover.classList.add('hidden');
+        const nextLang = opt.dataset.lang || 'auto';
+        const next = await goApi()?.UpdateConfig({ language: nextLang });
+        if (next) {
+          renderSettings(next);
+          if (!tabUsagePane.classList.contains('hidden')) {
+            loadUsage();
+          }
         }
+      });
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.lang-menu-wrap')) {
+        langPopover.classList.add('hidden');
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        langPopover.classList.add('hidden');
       }
     });
   }

@@ -27,6 +27,20 @@
         <button id="tab-btn-settings" class="tab-btn" data-tab="settings" data-i18n="tab.settings">설정</button>
       </div>
       <div class="panel-actions" style="--wails-draggable: no-drag">
+        <div class="lang-menu-wrap">
+          <button id="btn-lang-menu" class="lang-pill-btn" type="button" title="언어" data-i18n-title="settings.language">
+            <span class="lang-globe">🌐</span>
+            <span id="lang-pill-label">Auto</span>
+            <span class="lang-caret">▾</span>
+          </button>
+          <div id="lang-popover" class="lang-popover hidden" role="menu">
+            <button type="button" class="lang-option" data-lang="auto"><span data-i18n="lang.auto">자동 (Auto)</span><span class="lang-check">✓</span></button>
+            <button type="button" class="lang-option" data-lang="ko"><span>한국어</span><span class="lang-check">✓</span></button>
+            <button type="button" class="lang-option" data-lang="en"><span>English</span><span class="lang-check">✓</span></button>
+            <button type="button" class="lang-option" data-lang="ja"><span>日本語</span><span class="lang-check">✓</span></button>
+            <button type="button" class="lang-option" data-lang="zh"><span>中文</span><span class="lang-check">✓</span></button>
+          </div>
+        </div>
         <button id="btn-refresh-usage" class="icon-btn" title="새로고침" data-i18n-title="action.refresh">↻</button>
         <button id="btn-close-panel" class="icon-btn" title="닫기" data-i18n-title="action.close">✕</button>
       </div>
@@ -109,16 +123,6 @@
               <span class="switch-slider"></span>
             </span>
           </label>
-          <div class="setting-row">
-            <span data-i18n="settings.language">언어</span>
-            <select id="sel-language" class="lang-select">
-              <option value="auto" data-i18n="lang.auto">자동 (Auto)</option>
-              <option value="ko">한국어</option>
-              <option value="en">English</option>
-              <option value="ja">日本語</option>
-              <option value="zh">中文</option>
-            </select>
-          </div>
         </div>
       </section>
     </main>
