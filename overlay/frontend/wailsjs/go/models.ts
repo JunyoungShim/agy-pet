@@ -180,6 +180,7 @@ export namespace main {
 	    image?: string;
 	    imageUrl?: string;
 	    states?: {[key: string]: SpriteStateSpec};
+	    idleMotions?: string[];
 	    source: string;
 	
 	    static createFrom(source: any = {}) {
@@ -196,6 +197,7 @@ export namespace main {
 	        this.image = source["image"];
 	        this.imageUrl = source["imageUrl"];
 	        this.states = this.convertValues(source["states"], SpriteStateSpec, true);
+	        this.idleMotions = source["idleMotions"];
 	        this.source = source["source"];
 	    }
 	

@@ -18,6 +18,8 @@ export function OpenPanel(arg1:string):Promise<void>;
 
 export function PickPetImage():Promise<{[key: string]: string}>;
 
+export function RenameCustomPet(arg1:string,arg2:string):Promise<main.Snapshot>;
+
 export function ResizeAnchored(arg1:number,arg2:number):Promise<void>;
 
 export function SaveCustomPet(arg1:string,arg2:string):Promise<main.Snapshot>;

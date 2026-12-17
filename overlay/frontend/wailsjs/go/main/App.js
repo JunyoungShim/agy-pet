@@ -34,6 +34,10 @@ export function PickPetImage() {
   return window['go']['main']['App']['PickPetImage']();
 }
 
+export function RenameCustomPet(arg1, arg2) {
+  return window['go']['main']['App']['RenameCustomPet'](arg1, arg2);
+}
+
 export function ResizeAnchored(arg1, arg2) {
   return window['go']['main']['App']['ResizeAnchored'](arg1, arg2);
 }

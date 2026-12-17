@@ -376,7 +376,7 @@ func extractPreviewDataURL(src image.Image, rows []SpriteRow) string {
 	if len(rows) == 0 || len(rows[0].Frames) == 0 {
 		return ""
 	}
-	cell := renderFrameCentered(src, rows[0].Frames[0], 48, 48)
+	cell := renderFrameCentered(src, rows[0].Frames[0], 96, 96)
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, cell); err != nil {
 		return ""

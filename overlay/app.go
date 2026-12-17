@@ -73,6 +73,7 @@ type PetManifest struct {
 	Image       string                     `json:"image,omitempty"`
 	ImageURL    string                     `json:"imageUrl,omitempty"`
 	States      map[string]SpriteStateSpec `json:"states,omitempty"`
+	IdleMotions []string                   `json:"idleMotions,omitempty"`
 	Source      string                     `json:"source"`
 	Dir         string                     `json:"-"`
 }
@@ -780,7 +781,8 @@ func (a *App) SaveCustomPet(name, srcPath string) (Snapshot, error) {
 		return a.GetSnapshot(), err
 	}
 
-	const cellSize = 48
+	const displaySize = 48
+	const spritePx = 128
 	var manifest map[string]interface{}
 
 	if img, decErr := decodeImageFile(srcPath); decErr == nil {
@@ -788,9 +790,11 @@ func (a *App) SaveCustomPet(name, srcPath string) (Snapshot, error) {
 		if isSpriteSheetGrid(rows) {
 			mapping := mapRowsToStates(rows)
 			statesMap := map[string]interface{}{}
+			usedRows := map[int]bool{}
 			for stateName, spec := range mapping {
 				row := rows[spec.RowIdx]
-				stripBytes, stripErr := buildRowStripPNG(img, row.Frames, cellSize, cellSize)
+				usedRows[spec.RowIdx] = true
+				stripBytes, stripErr := buildRowStripPNG(img, row.Frames, spritePx, spritePx)
 				if stripErr != nil {
 					continue
 				}
@@ -804,14 +808,47 @@ func (a *App) SaveCustomPet(name, srcPath string) (Snapshot, error) {
 					"fps":    spec.FPS,
 				}
 			}
+
+			idleMotions := []string{"idle"}
+			for idx, row := range rows {
+				if idx == 0 {
+					continue
+				}
+				if !usedRows[idx] {
+					stripBytes, stripErr := buildRowStripPNG(img, row.Frames, spritePx, spritePx)
+					if stripErr != nil {
+						continue
+					}
+					key := fmt.Sprintf("motion_%d", idx)
+					spriteFile := key + ".png"
+					if writeErr := os.WriteFile(filepath.Join(petDir, spriteFile), stripBytes, 0o644); writeErr != nil {
+						continue
+					}
+					statesMap[key] = map[string]interface{}{
+						"sprite": spriteFile,
+						"frames": len(row.Frames),
+						"fps":    6,
+					}
+					idleMotions = append(idleMotions, key)
+				} else if idx <= 5 {
+					// Also include playful action rows (needs_input/success) in ambient cycle
+					for stateName, spec := range mapping {
+						if spec.RowIdx == idx && stateName != "error" && stateName != "sleeping" {
+							idleMotions = append(idleMotions, stateName)
+						}
+					}
+				}
+			}
+
 			if len(statesMap) > 0 {
 				manifest = map[string]interface{}{
 					"id":          id,
 					"name":        cleanName,
 					"mode":        "spritesheet",
-					"frameWidth":  cellSize,
-					"frameHeight": cellSize,
+					"frameWidth":  displaySize,
+					"frameHeight": displaySize,
 					"states":      statesMap,
+					"idleMotions": idleMotions,
 				}
 			}
 		}
@@ -846,8 +883,8 @@ func (a *App) SaveCustomPet(name, srcPath string) (Snapshot, error) {
 			"name":        cleanName,
 			"mode":        "single",
 			"image":       targetFile,
-			"frameWidth":  cellSize,
-			"frameHeight": cellSize,
+			"frameWidth":  displaySize,
+			"frameHeight": displaySize,
 		}
 	}
 	raw, _ := json.MarshalIndent(manifest, "", "  ")
@@ -859,6 +896,33 @@ func (a *App) SaveCustomPet(name, srcPath string) (Snapshot, error) {
 	cfg.PetID = id
 	_ = a.writeConfig(cfg)
 
+	snap := a.GetSnapshot()
+	runtime.EventsEmit(a.ctx, "pet:update", snap)
+	return snap, nil
+}
+
+func (a *App) RenameCustomPet(id, newName string) (Snapshot, error) {
+	trimmed := strings.TrimSpace(newName)
+	if id == "" || trimmed == "" {
+		return a.GetSnapshot(), nil
+	}
+	manifestPath := filepath.Join(a.dataDir, "pets", id, "pet.json")
+	raw, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return a.GetSnapshot(), err
+	}
+	var doc map[string]interface{}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return a.GetSnapshot(), err
+	}
+	doc["name"] = trimmed
+	out, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return a.GetSnapshot(), err
+	}
+	if err := os.WriteFile(manifestPath, append(out, '\n'), 0o644); err != nil {
+		return a.GetSnapshot(), err
+	}
 	snap := a.GetSnapshot()
 	runtime.EventsEmit(a.ctx, "pet:update", snap)
 	return snap, nil

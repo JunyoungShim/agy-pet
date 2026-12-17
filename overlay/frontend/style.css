@@ -334,6 +334,7 @@ button:focus-visible {
 
 .pet-card {
   position: relative;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -389,6 +390,36 @@ button:focus-visible {
   height: 18px;
   border-radius: 4px;
   cursor: pointer;
+}
+
+.pet-rename-btn {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  background: rgba(24, 24, 27, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #a1a1aa;
+  font-size: 10px;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.pet-rename-btn:hover {
+  color: #f4f4f5;
+}
+
+.pet-rename-input {
+  width: 100%;
+  padding: 2px 4px;
+  border-radius: 4px;
+  border: 1px solid #60a5fa;
+  background: #121215;
+  color: #f4f4f5;
+  font-size: 11px;
+  text-align: center;
+  outline: none;
 }
 
 /* Upload */

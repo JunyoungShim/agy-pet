@@ -14,10 +14,12 @@ const STATE_LABELS = {
 
 let currentSnap = null;
 let frameTimer = null;
+let ambientTimer = null;
 let frameIndex = 0;
 let lastDrawW = 64;
 let lastDrawH = 64;
 let pendingUpload = null;
+let downPos = null;
 
 function goApi() {
   return window.go?.main?.App;
@@ -65,6 +67,55 @@ function stopAnimation() {
   }
 }
 
+function stopAmbient() {
+  if (ambientTimer) {
+    clearTimeout(ambientTimer);
+    ambientTimer = null;
+  }
+}
+
+function playSpriteSheetSpec(spec, drawW, drawH) {
+  stopAnimation();
+  frameIndex = 0;
+  if (!spec || !spec.dataUrl) {
+    spriteEl.style.backgroundImage = 'none';
+    return;
+  }
+  const frames = Math.max(1, Number(spec.frames) || 1);
+  const fps = Math.max(1, Number(spec.fps) || 2);
+
+  spriteEl.style.backgroundImage = `url("${spec.dataUrl}")`;
+  spriteEl.style.backgroundSize = `${drawW * frames}px ${drawH}px`;
+  spriteEl.style.backgroundPosition = '0 0';
+
+  if (frames > 1) {
+    frameTimer = setInterval(() => {
+      frameIndex = (frameIndex + 1) % frames;
+      spriteEl.style.backgroundPosition = `-${frameIndex * drawW}px 0`;
+    }, Math.round(1000 / fps));
+  }
+}
+
+function scheduleAmbientCycle(pet, drawW, drawH) {
+  stopAmbient();
+  const motions = (pet.idleMotions || []).filter((k) => k !== 'idle' && pet.states?.[k]);
+  if (motions.length === 0) return;
+
+  ambientTimer = setTimeout(() => {
+    if (!currentSnap || (currentSnap.effective?.state || 'idle') !== 'idle') return;
+    const pick = motions[Math.floor(Math.random() * motions.length)];
+    const spec = pet.states[pick];
+    playSpriteSheetSpec(spec, drawW, drawH);
+
+    const loopMs = Math.max(1800, Math.round(((spec.frames || 4) / (spec.fps || 6)) * 1000 * 2));
+    ambientTimer = setTimeout(() => {
+      if (!currentSnap || (currentSnap.effective?.state || 'idle') !== 'idle') return;
+      playSpriteSheetSpec(pet.states.idle, drawW, drawH);
+      scheduleAmbientCycle(pet, drawW, drawH);
+    }, loopMs);
+  }, 4500);
+}
+
 function renderPet(snap) {
   currentSnap = snap;
   const eff = snap.effective || { state: 'idle', detail: '' };
@@ -96,6 +147,7 @@ function renderPet(snap) {
 
   syncPetWindowBounds();
   stopAnimation();
+  stopAmbient();
   frameIndex = 0;
 
   if (pet.mode === 'single' || !pet.states) {
@@ -106,22 +158,9 @@ function renderPet(snap) {
   } else {
     petWrapEl.className = `pet-wrap spritesheet state-${stateName}`;
     const spec = pet.states[stateName] || pet.states.idle || Object.values(pet.states)[0];
-    if (!spec || !spec.dataUrl) {
-      spriteEl.style.backgroundImage = 'none';
-      return;
-    }
-    const frames = Math.max(1, Number(spec.frames) || 1);
-    const fps = Math.max(1, Number(spec.fps) || 2);
-
-    spriteEl.style.backgroundImage = `url("${spec.dataUrl}")`;
-    spriteEl.style.backgroundSize = `${drawW * frames}px ${drawH}px`;
-    spriteEl.style.backgroundPosition = '0 0';
-
-    if (frames > 1) {
-      frameTimer = setInterval(() => {
-        frameIndex = (frameIndex + 1) % frames;
-        spriteEl.style.backgroundPosition = `-${frameIndex * drawW}px 0`;
-      }, Math.round(1000 / fps));
+    playSpriteSheetSpec(spec, drawW, drawH);
+    if (stateName === 'idle') {
+      scheduleAmbientCycle(pet, drawW, drawH);
     }
   }
 }
@@ -143,8 +182,37 @@ function initPetMode(snap) {
     goApi()?.OpenPanel('settings');
   });
 
+  petWrapEl.addEventListener('mousedown', (e) => {
+    if (e.button === 0) {
+      downPos = { x: e.screenX, y: e.screenY };
+    }
+  });
+
   petWrapEl.addEventListener('mouseup', (e) => {
     if (e.button !== 0) return;
+    const moved = downPos
+      ? Math.hypot(e.screenX - downPos.x, e.screenY - downPos.y)
+      : 10;
+    downPos = null;
+
+    if (moved < 4 && currentSnap?.activePet?.mode === 'spritesheet') {
+      const pet = currentSnap.activePet;
+      const motions = (pet.idleMotions || []).filter((k) => k !== 'idle' && pet.states?.[k]);
+      if (motions.length > 0 && (currentSnap.effective?.state || 'idle') === 'idle') {
+        stopAmbient();
+        const pick = motions[Math.floor(Math.random() * motions.length)];
+        const spec = pet.states[pick];
+        playSpriteSheetSpec(spec, lastDrawW, lastDrawH);
+        const loopMs = Math.max(1600, Math.round(((spec.frames || 4) / (spec.fps || 6)) * 1000 * 2));
+        ambientTimer = setTimeout(() => {
+          if (!currentSnap || (currentSnap.effective?.state || 'idle') !== 'idle') return;
+          playSpriteSheetSpec(pet.states.idle, lastDrawW, lastDrawH);
+          scheduleAmbientCycle(pet, lastDrawW, lastDrawH);
+        }, loopMs);
+        return;
+      }
+    }
+
     setTimeout(() => {
       goApi()?.SavePosition();
     }, 150);
@@ -291,6 +359,43 @@ function renderSettings(snap) {
     card.appendChild(nameSpan);
 
     if (p.source === 'custom') {
+      const renameBtn = document.createElement('button');
+      renameBtn.className = 'pet-rename-btn';
+      renameBtn.title = '이름 변경';
+      renameBtn.textContent = '✎';
+      renameBtn.onclick = (e) => {
+        e.stopPropagation();
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'pet-rename-input';
+        input.value = p.name;
+        input.onclick = (ev) => ev.stopPropagation();
+        let committed = false;
+        const commit = async () => {
+          if (committed) return;
+          committed = true;
+          const nextName = input.value.trim();
+          if (nextName && nextName !== p.name) {
+            const next = await goApi()?.RenameCustomPet(p.id, nextName);
+            if (next) renderSettings(next);
+          } else {
+            renderSettings(currentSnap);
+          }
+        };
+        input.onkeydown = (ev) => {
+          if (ev.key === 'Enter') commit();
+          if (ev.key === 'Escape') {
+            committed = true;
+            renderSettings(currentSnap);
+          }
+        };
+        input.onblur = commit;
+        nameSpan.replaceWith(input);
+        input.focus();
+        input.select();
+      };
+      card.appendChild(renameBtn);
+
       const delBtn = document.createElement('button');
       delBtn.className = 'pet-del-btn';
       delBtn.title = '삭제';
