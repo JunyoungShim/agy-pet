@@ -205,9 +205,14 @@ func (a *App) startCursorTracker() {
 					lastWinX, lastWinY = wx, wy
 					lastWinMoveAt = time.Now()
 					if !dragging && isLeftMouseDown() {
-						dragging = true
-						looking = false
-						runtime.EventsEmit(a.ctx, "pet:drag", map[string]interface{}{"dragging": true})
+						if cx, cy, ok := getCursorPos(); ok {
+							ww, wh := runtime.WindowGetSize(a.ctx)
+							if cx >= wx-20 && cx <= wx+ww+20 && cy >= wy-20 && cy <= wy+wh+20 {
+								dragging = true
+								looking = false
+								runtime.EventsEmit(a.ctx, "pet:drag", map[string]interface{}{"dragging": true})
+							}
+						}
 					}
 				} else if dragging && !isLeftMouseDown() && time.Since(lastWinMoveAt) > 150*time.Millisecond {
 					dragging = false
@@ -415,12 +420,17 @@ func (a *App) startTicker() {
 	go func() {
 		ticker := time.NewTicker(10 * time.Second)
 		defer ticker.Stop()
+		last := computeEffective(a.readState(), a.readConfig(), time.Now().UnixMilli())
 		for {
 			select {
 			case <-a.stopCh:
 				return
 			case <-ticker.C:
-				a.emitSnapshot()
+				eff := computeEffective(a.readState(), a.readConfig(), time.Now().UnixMilli())
+				if eff.State != last.State || eff.Detail != last.Detail || eff.ActiveCount != last.ActiveCount {
+					last = eff
+					a.emitSnapshot()
+				}
 			}
 		}
 	}()
@@ -832,14 +842,6 @@ func (a *App) OpenPanel(tab string) {
 		"--anchor-y", strconv.Itoa(y),
 	)
 	_ = cmd.Start()
-}
-
-func (a *App) ShowNativeMenu() {
-	choice := showNativeContextMenu("Agy Pet")
-	if choice != "usage" && choice != "settings" {
-		return
-	}
-	a.OpenPanel(choice)
 }
 
 func (a *App) PickPetImage() (map[string]string, error) {

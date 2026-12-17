@@ -58,10 +58,6 @@ export function SetScale(arg1) {
   return window['go']['main']['App']['SetScale'](arg1);
 }
 
-export function ShowNativeMenu() {
-  return window['go']['main']['App']['ShowNativeMenu']();
-}
-
 export function UpdateConfig(arg1) {
   return window['go']['main']['App']['UpdateConfig'](arg1);
 }

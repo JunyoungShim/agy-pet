@@ -23,6 +23,7 @@ let downPos = null;
 let isLookingAtCursor = false;
 let isDraggingScale = false;
 let isDraggingPet = false;
+let isRenamingPet = false;
 
 function goApi() {
   return window.go?.main?.App;
@@ -349,7 +350,7 @@ function switchTab(tab) {
   btnRefreshUsage.classList.toggle('hidden', !isUsage);
 
   if (isUsage) {
-    loadUsage(false);
+    loadUsage();
   }
 }
 
@@ -464,6 +465,7 @@ function renderSettings(snap) {
       renameBtn.textContent = '✎';
       renameBtn.onclick = (e) => {
         e.stopPropagation();
+        isRenamingPet = true;
         const input = document.createElement('input');
         input.type = 'text';
         input.className = 'pet-rename-input';
@@ -473,6 +475,7 @@ function renderSettings(snap) {
         const commit = async () => {
           if (committed) return;
           committed = true;
+          isRenamingPet = false;
           const nextName = input.value.trim();
           if (nextName && nextName !== p.name) {
             const next = await goApi()?.RenameCustomPet(p.id, nextName);
@@ -485,6 +488,7 @@ function renderSettings(snap) {
           if (ev.key === 'Enter') commit();
           if (ev.key === 'Escape') {
             committed = true;
+            isRenamingPet = false;
             renderSettings(currentSnap);
           }
         };
@@ -546,7 +550,7 @@ function initPanelMode(snap, initialTab) {
 
   if (window.runtime?.EventsOn) {
     window.runtime.EventsOn('pet:update', (s) => {
-      if (!isDraggingScale) renderSettings(s);
+      if (!isDraggingScale && !isRenamingPet) renderSettings(s);
     });
   }
 
