@@ -245,6 +245,7 @@ export function computeEffectiveState(state, config, nowMs = Date.now()) {
       state: effective,
       detail,
       lastTool: entry.lastTool || '',
+      summary: effective === 'working' ? entry.summary || '' : '',
       updatedAt,
       priority: STATE_PRIORITY[effective] ?? 99,
     });
@@ -257,6 +258,7 @@ export function computeEffectiveState(state, config, nowMs = Date.now()) {
       state: isSleeping ? 'sleeping' : 'idle',
       detail: isSleeping ? 'sleeping' : 'idle',
       lastTool: '',
+      summary: '',
       activeCount: 0,
       updatedAt: lastUpdated,
     };
@@ -276,6 +278,7 @@ export function computeEffectiveState(state, config, nowMs = Date.now()) {
     state: top.state,
     detail: top.detail,
     lastTool: top.lastTool,
+    summary: top.summary,
     activeCount,
     updatedAt: top.updatedAt,
   };

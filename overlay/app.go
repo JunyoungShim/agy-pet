@@ -41,6 +41,7 @@ type ConversationState struct {
 	State     string `json:"state"`
 	Detail    string `json:"detail"`
 	LastTool  string `json:"lastTool"`
+	Summary   string `json:"summary,omitempty"`
 	UpdatedAt int64  `json:"updatedAt"`
 }
 
@@ -54,6 +55,7 @@ type EffectiveState struct {
 	State       string `json:"state"`
 	Detail      string `json:"detail"`
 	LastTool    string `json:"lastTool"`
+	Summary     string `json:"summary,omitempty"`
 	ActiveCount int    `json:"activeCount"`
 	UpdatedAt   int64  `json:"updatedAt"`
 }
@@ -427,7 +429,7 @@ func (a *App) startTicker() {
 				return
 			case <-ticker.C:
 				eff := computeEffective(a.readState(), a.readConfig(), time.Now().UnixMilli())
-				if eff.State != last.State || eff.Detail != last.Detail || eff.ActiveCount != last.ActiveCount {
+				if eff.State != last.State || eff.Detail != last.Detail || eff.Summary != last.Summary || eff.ActiveCount != last.ActiveCount {
 					last = eff
 					a.emitSnapshot()
 				}
@@ -563,11 +565,16 @@ func computeEffective(st StateFile, cfg PetConfig, nowMs int64) EffectiveState {
 			effState = "sleeping"
 			detail = "sleeping"
 		}
+		summary := ""
+		if effState == "working" {
+			summary = entry.Summary
+		}
 		cands = append(cands, candidate{
 			eff: EffectiveState{
 				State:     effState,
 				Detail:    detail,
 				LastTool:  entry.LastTool,
+				Summary:   summary,
 				UpdatedAt: entry.UpdatedAt,
 			},
 			priority: statePriority(effState),

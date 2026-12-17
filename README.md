@@ -40,6 +40,8 @@ wails build
 - macOS (Intel): `bin/agy-pet-overlay-darwin-x64`
 - Linux (x64): `bin/agy-pet-overlay-linux-x64`
 
+> **GitHub Actions 자동 빌드**: `.github/workflows/release.yml`이 `v*` 태그 푸시 또는 수동 실행(`workflow_dispatch`) 시 Windows / macOS(arm64, x64) / Linux 바이너리를 자동으로 테스트 및 빌드해 Release에 첨부합니다.
+
 ### 2. Antigravity 플러그인 설치
 
 **Windows (PowerShell):**

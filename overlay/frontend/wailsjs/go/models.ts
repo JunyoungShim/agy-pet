@@ -4,6 +4,7 @@ export namespace main {
 	    state: string;
 	    detail: string;
 	    lastTool: string;
+	    summary?: string;
 	    activeCount: number;
 	    updatedAt: number;
 	
@@ -16,6 +17,7 @@ export namespace main {
 	        this.state = source["state"];
 	        this.detail = source["detail"];
 	        this.lastTool = source["lastTool"];
+	        this.summary = source["summary"];
 	        this.activeCount = source["activeCount"];
 	        this.updatedAt = source["updatedAt"];
 	    }

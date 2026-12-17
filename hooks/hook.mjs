@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { readState, recordHookStats, resolveDataDir, writeState } from '../server/store.mjs';
 
 const PRUNE_AGE_MS = 2 * 60 * 60_000;
@@ -18,52 +19,80 @@ const READING_TOOLS = new Set([
   'view_file',
 ]);
 
+function truncateSummary(text, maxLen = 22) {
+  const s = String(text || '').trim();
+  if (!s) return '';
+  return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
+}
+
+function extractSummary(toolName, args) {
+  if (!args || typeof args !== 'object') return '';
+  if (CODING_TOOLS.has(toolName) || READING_TOOLS.has(toolName)) {
+    const rawPath = args.Path || args.TargetFile || args.AbsolutePath || args.path || '';
+    if (typeof rawPath === 'string' && rawPath.trim()) {
+      return truncateSummary(path.basename(rawPath.trim()));
+    }
+  }
+  if (toolName === 'run_command') {
+    const cmdLine = String(args.CommandLine || args.command || '').trim();
+    if (cmdLine) {
+      const firstSeg = cmdLine.split(/[;|&]/)[0].trim();
+      const tokens = firstSeg.split(/\s+/).filter(Boolean);
+      const summary = tokens.slice(0, 2).join(' ');
+      return truncateSummary(summary, 20);
+    }
+  }
+  return '';
+}
+
 function mapHookPayload(payload) {
   const event = payload?.hookEventName || '';
   const toolName = payload?.toolCall?.name || '';
+  const toolArgs = payload?.toolCall?.args;
 
   switch (event) {
     case 'SessionStart':
-      return { state: 'idle', detail: 'greeting', lastTool: '' };
+      return { state: 'idle', detail: 'greeting', lastTool: '', summary: '' };
 
     case 'PreInvocation':
-      return { state: 'working', detail: 'thinking', lastTool: '' };
+      return { state: 'working', detail: 'thinking', lastTool: '', summary: '' };
 
     case 'PreToolUse': {
+      const summary = extractSummary(toolName, toolArgs);
       if (toolName === 'ask_question') {
-        return { state: 'needs_input', detail: 'waiting', lastTool: toolName };
+        return { state: 'needs_input', detail: 'waiting', lastTool: toolName, summary: '' };
       }
       if (CODING_TOOLS.has(toolName)) {
-        return { state: 'working', detail: 'coding', lastTool: toolName };
+        return { state: 'working', detail: 'coding', lastTool: toolName, summary };
       }
       if (toolName === 'run_command') {
-        return { state: 'working', detail: 'terminal', lastTool: toolName };
+        return { state: 'working', detail: 'terminal', lastTool: toolName, summary };
       }
       if (READING_TOOLS.has(toolName)) {
-        return { state: 'working', detail: 'reading', lastTool: toolName };
+        return { state: 'working', detail: 'reading', lastTool: toolName, summary };
       }
-      return { state: 'working', detail: 'thinking', lastTool: toolName };
+      return { state: 'working', detail: 'thinking', lastTool: toolName, summary };
     }
 
     case 'PostToolUse': {
       if (payload?.error) {
-        return { state: 'error', detail: 'tool_error', lastTool: toolName };
+        return { state: 'error', detail: 'tool_error', lastTool: toolName, summary: '' };
       }
-      return { state: 'working', detail: 'thinking', lastTool: toolName };
+      return { state: 'working', detail: 'thinking', lastTool: toolName, summary: '' };
     }
 
     case 'Stop': {
       const reason = String(payload?.terminationReason || '');
       if (reason === 'NO_TOOL_CALL') {
-        return { state: 'success', detail: 'done', lastTool: '' };
+        return { state: 'success', detail: 'done', lastTool: '', summary: '' };
       }
       if (reason === 'USER_CANCELED') {
-        return { state: 'idle', detail: 'canceled', lastTool: '' };
+        return { state: 'idle', detail: 'canceled', lastTool: '', summary: '' };
       }
       if (reason === 'ERROR' || reason.startsWith('MAX_')) {
-        return { state: 'error', detail: reason.toLowerCase(), lastTool: '' };
+        return { state: 'error', detail: reason.toLowerCase(), lastTool: '', summary: '' };
       }
-      return { state: 'idle', detail: 'done', lastTool: '' };
+      return { state: 'idle', detail: 'done', lastTool: '', summary: '' };
     }
 
     default:
@@ -103,6 +132,7 @@ function main() {
       state: mapped.state,
       detail: mapped.detail,
       lastTool: mapped.lastTool || nextConversations[convId]?.lastTool || '',
+      summary: mapped.summary || '',
       updatedAt: now,
     };
 

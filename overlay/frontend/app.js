@@ -41,9 +41,17 @@ const spriteEl = document.getElementById('sprite');
 
 function formatBubbleText(eff) {
   const st = eff?.state || 'idle';
+  const summary = eff?.summary ? String(eff.summary).trim() : '';
   let text = '대기 중';
   if (st === 'working') {
-    text = STATE_LABELS.working[eff?.detail] || STATE_LABELS.working.thinking;
+    if (summary) {
+      if (eff?.detail === 'coding') text = `${summary} 수정 중...`;
+      else if (eff?.detail === 'reading') text = `${summary} 읽는 중...`;
+      else if (eff?.detail === 'terminal') text = `${summary} 실행 중...`;
+      else text = `${summary}...`;
+    } else {
+      text = STATE_LABELS.working[eff?.detail] || STATE_LABELS.working.thinking;
+    }
   } else {
     text = STATE_LABELS[st] || '대기 중';
   }
@@ -58,7 +66,7 @@ function syncPetWindowBounds() {
   let w = lastDrawW + 8;
   let h = lastDrawH + 8;
   if (bubbleVisible) {
-    w = Math.max(lastDrawW + 16, 176);
+    w = Math.max(lastDrawW + 16, 210);
     h = lastDrawH + 42;
   }
   goApi()?.ResizeAnchored(Math.round(w), Math.round(h));

@@ -38,7 +38,7 @@ button:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  max-width: 210px;
+  max-width: 240px;
   padding: 5px 10px;
   margin-bottom: 8px;
   border-radius: 10px;

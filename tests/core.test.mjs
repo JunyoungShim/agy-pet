@@ -46,9 +46,18 @@ test('hook.mjs maps all 5 lifecycle events and emits {}', () => {
     res = runHook(dataDir, {
       hookEventName: 'PreToolUse',
       conversationId: 'c1',
-      toolCall: { name: 'edit_file' },
+      toolCall: { name: 'edit_file', args: { Path: '/tmp/workspace/app.go' } },
     });
     assert.equal(readState(dataDir).conversations.c1.detail, 'coding');
+    assert.equal(readState(dataDir).conversations.c1.summary, 'app.go');
+
+    res = runHook(dataDir, {
+      hookEventName: 'PreToolUse',
+      conversationId: 'c1',
+      toolCall: { name: 'run_command', args: { CommandLine: 'go test -v ./...' } },
+    });
+    assert.equal(readState(dataDir).conversations.c1.detail, 'terminal');
+    assert.equal(readState(dataDir).conversations.c1.summary, 'go test');
 
     res = runHook(dataDir, {
       hookEventName: 'PreToolUse',
