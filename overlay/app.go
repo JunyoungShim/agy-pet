@@ -788,10 +788,27 @@ func (a *App) PickPetImage() (map[string]string, error) {
 
 	base := filepath.Base(selected)
 	suggested := strings.TrimSuffix(base, filepath.Ext(base))
+	previewURL := encodeFileDataURL(selected)
+	detectedType := "single"
+	detectedInfo := "단일 이미지"
+
+	if img, decErr := decodeImageFile(selected); decErr == nil {
+		rows := detectSpriteGrid(img)
+		if isSpriteSheetGrid(rows) {
+			detectedType = "spritesheet"
+			detectedInfo = fmt.Sprintf("스프라이트 시트 감지 (%d행 · %d프레임)", len(rows), countTotalFrames(rows))
+			if cropPreview := extractPreviewDataURL(img, rows); cropPreview != "" {
+				previewURL = cropPreview
+			}
+		}
+	}
+
 	return map[string]string{
 		"path":          selected,
 		"suggestedName": suggested,
-		"previewUrl":    encodeFileDataURL(selected),
+		"previewUrl":    previewURL,
+		"detectedType":  detectedType,
+		"detectedInfo":  detectedInfo,
 	}, nil
 }
 
@@ -817,36 +834,75 @@ func (a *App) SaveCustomPet(name, srcPath string) (Snapshot, error) {
 		return a.GetSnapshot(), err
 	}
 
-	ext := strings.ToLower(filepath.Ext(srcPath))
-	if ext == "" {
-		ext = ".png"
-	}
-	targetFile := "pet" + ext
-	dstPath := filepath.Join(petDir, targetFile)
+	const cellSize = 48
+	var manifest map[string]interface{}
 
-	in, err := os.Open(srcPath)
-	if err != nil {
-		return a.GetSnapshot(), err
+	if img, decErr := decodeImageFile(srcPath); decErr == nil {
+		rows := detectSpriteGrid(img)
+		if isSpriteSheetGrid(rows) {
+			mapping := mapRowsToStates(rows)
+			statesMap := map[string]interface{}{}
+			for stateName, spec := range mapping {
+				row := rows[spec.RowIdx]
+				stripBytes, stripErr := buildRowStripPNG(img, row.Frames, cellSize, cellSize)
+				if stripErr != nil {
+					continue
+				}
+				spriteFile := stateName + ".png"
+				if writeErr := os.WriteFile(filepath.Join(petDir, spriteFile), stripBytes, 0o644); writeErr != nil {
+					continue
+				}
+				statesMap[stateName] = map[string]interface{}{
+					"sprite": spriteFile,
+					"frames": len(row.Frames),
+					"fps":    spec.FPS,
+				}
+			}
+			if len(statesMap) > 0 {
+				manifest = map[string]interface{}{
+					"id":          id,
+					"name":        cleanName,
+					"mode":        "spritesheet",
+					"frameWidth":  cellSize,
+					"frameHeight": cellSize,
+					"states":      statesMap,
+				}
+			}
+		}
 	}
-	defer in.Close()
 
-	out, err := os.Create(dstPath)
-	if err != nil {
-		return a.GetSnapshot(), err
-	}
-	if _, err := io.Copy(out, in); err != nil {
+	if manifest == nil {
+		ext := strings.ToLower(filepath.Ext(srcPath))
+		if ext == "" {
+			ext = ".png"
+		}
+		targetFile := "pet" + ext
+		dstPath := filepath.Join(petDir, targetFile)
+
+		in, err := os.Open(srcPath)
+		if err != nil {
+			return a.GetSnapshot(), err
+		}
+		defer in.Close()
+
+		out, err := os.Create(dstPath)
+		if err != nil {
+			return a.GetSnapshot(), err
+		}
+		if _, err := io.Copy(out, in); err != nil {
+			out.Close()
+			return a.GetSnapshot(), err
+		}
 		out.Close()
-		return a.GetSnapshot(), err
-	}
-	out.Close()
 
-	manifest := map[string]interface{}{
-		"id":          id,
-		"name":        cleanName,
-		"mode":        "single",
-		"image":       targetFile,
-		"frameWidth":  48,
-		"frameHeight": 48,
+		manifest = map[string]interface{}{
+			"id":          id,
+			"name":        cleanName,
+			"mode":        "single",
+			"image":       targetFile,
+			"frameWidth":  cellSize,
+			"frameHeight": cellSize,
+		}
 	}
 	raw, _ := json.MarshalIndent(manifest, "", "  ")
 	if err := os.WriteFile(filepath.Join(petDir, "pet.json"), append(raw, '\n'), 0o644); err != nil {

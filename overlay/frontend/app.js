@@ -92,6 +92,7 @@ function renderPet(snap) {
 
   spriteEl.style.width = `${drawW}px`;
   spriteEl.style.height = `${drawH}px`;
+  spriteEl.classList.toggle('smooth', fw > 32);
 
   syncPetWindowBounds();
   stopAnimation();
@@ -164,6 +165,7 @@ const btnClosePanel = document.getElementById('btn-close-panel');
 const btnPickImage = document.getElementById('btn-pick-image');
 const uploadPreviewBox = document.getElementById('upload-preview-box');
 const uploadPreviewImg = document.getElementById('upload-preview-img');
+const uploadDetectBadge = document.getElementById('upload-detect-badge');
 const uploadNameInput = document.getElementById('upload-name-input');
 const btnSavePet = document.getElementById('btn-save-pet');
 const btnCancelUpload = document.getElementById('btn-cancel-upload');
@@ -267,7 +269,7 @@ function renderSettings(snap) {
     };
 
     const thumb = document.createElement('div');
-    thumb.className = 'pet-thumb-box';
+    thumb.className = `pet-thumb-box ${p.source === 'custom' ? 'smooth' : ''}`;
     if (p.thumbUrl) {
       thumb.style.backgroundImage = `url("${p.thumbUrl}")`;
       const frames = Number(p.thumbFrames) || 1;
@@ -355,6 +357,12 @@ function initPanelMode(snap, initialTab) {
     pendingUpload = res;
     uploadPreviewImg.src = res.previewUrl || '';
     uploadNameInput.value = res.suggestedName || 'My Pet';
+    if (res.detectedInfo) {
+      uploadDetectBadge.textContent = res.detectedInfo;
+      uploadDetectBadge.classList.remove('hidden');
+    } else {
+      uploadDetectBadge.classList.add('hidden');
+    }
     uploadPreviewBox.classList.remove('hidden');
   });
 
