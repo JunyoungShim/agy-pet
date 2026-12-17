@@ -143,7 +143,8 @@ function initPetMode(snap) {
     goApi()?.OpenPanel('settings');
   });
 
-  petWrapEl.addEventListener('mouseup', () => {
+  petWrapEl.addEventListener('mouseup', (e) => {
+    if (e.button !== 0) return;
     setTimeout(() => {
       goApi()?.SavePosition();
     }, 150);

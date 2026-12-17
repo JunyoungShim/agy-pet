@@ -157,14 +157,8 @@ func (a *App) startup(ctx context.Context) {
 		_ = a.writeConfig(cfg)
 	}
 	runtime.WindowSetAlwaysOnTop(ctx, cfg.AlwaysOnTop)
-	if cfg.Position.X >= 0 && cfg.Position.Y >= 0 {
-		w, h := runtime.WindowGetSize(ctx)
-		cx, cy := a.clampToScreen(cfg.Position.X, cfg.Position.Y, w, h)
-		if cx != cfg.Position.X || cy != cfg.Position.Y {
-			cfg.Position = Position{X: cx, Y: cy}
-			_ = a.writeConfig(cfg)
-		}
-		runtime.WindowSetPosition(ctx, cx, cy)
+	if cfg.Position.X != -1 || cfg.Position.Y != -1 {
+		runtime.WindowSetPosition(ctx, cfg.Position.X, cfg.Position.Y)
 	} else {
 		a.placeBottomRight()
 	}
@@ -174,48 +168,6 @@ func (a *App) startup(ctx context.Context) {
 	if a.parentPID > 0 {
 		a.startParentWatchdog()
 	}
-}
-
-func (a *App) clampToScreen(x, y, w, h int) (int, int) {
-	if a.ctx == nil {
-		return x, y
-	}
-	screens, err := runtime.ScreenGetAll(a.ctx)
-	if err != nil || len(screens) == 0 {
-		if x < 0 {
-			x = 0
-		}
-		if y < 0 {
-			y = 0
-		}
-		return x, y
-	}
-	target := screens[0]
-	for _, s := range screens {
-		if s.IsCurrent || s.IsPrimary {
-			target = s
-			break
-		}
-	}
-	maxX := target.Size.Width - w - 8
-	maxY := target.Size.Height - h - 56
-	if maxX < 8 {
-		maxX = 8
-	}
-	if maxY < 8 {
-		maxY = 8
-	}
-	if x < 8 {
-		x = 8
-	} else if x > maxX {
-		x = maxX
-	}
-	if y < 8 {
-		y = 8
-	} else if y > maxY {
-		y = maxY
-	}
-	return x, y
 }
 
 func (a *App) placePanel() {
@@ -712,7 +664,6 @@ func (a *App) ResizeAnchored(newW, newH int) {
 	x, y := runtime.WindowGetPosition(a.ctx)
 	newX := x + (oldW-newW)/2
 	newY := y + (oldH - newH)
-	newX, newY = a.clampToScreen(newX, newY, newW, newH)
 	runtime.WindowSetSize(a.ctx, newW, newH)
 	runtime.WindowSetPosition(a.ctx, newX, newY)
 }
@@ -722,13 +673,8 @@ func (a *App) SavePosition() {
 		return
 	}
 	x, y := runtime.WindowGetPosition(a.ctx)
-	w, h := runtime.WindowGetSize(a.ctx)
-	cx, cy := a.clampToScreen(x, y, w, h)
-	if cx != x || cy != y {
-		runtime.WindowSetPosition(a.ctx, cx, cy)
-	}
 	cfg := a.readConfig()
-	cfg.Position = Position{X: cx, Y: cy}
+	cfg.Position = Position{X: x, Y: y}
 	_ = a.writeConfig(cfg)
 }
 
