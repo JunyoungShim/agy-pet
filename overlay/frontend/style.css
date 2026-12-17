@@ -207,7 +207,74 @@ html, body {
   line-height: 1.5;
 }
 
-/* Usage Cards */
+/* Local Stats Cards */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.stat-card {
+  background: #1e293b;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stat-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.week-summary {
+  display: flex;
+  justify-content: space-between;
+  background: #1e293b;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.tool-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tool-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #1e293b;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+.tool-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+.future-note {
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.4;
+  padding-top: 4px;
+}
 .usage-group {
   background: #1e293b;
   border: 1px solid rgba(148, 163, 184, 0.16);

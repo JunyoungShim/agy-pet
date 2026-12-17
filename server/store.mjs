@@ -107,6 +107,83 @@ export function writeState(dataDir, state) {
   atomicWriteJson(statePath, state);
 }
 
+export function localDateKey(nowMs = Date.now()) {
+  const d = new Date(nowMs);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function readStats(dataDir) {
+  const statsPath = path.join(dataDir, 'stats.json');
+  const data = readJsonSafe(statsPath, null);
+  if (!data || typeof data.days !== 'object') {
+    return { version: 1, days: {} };
+  }
+  return {
+    version: data.version ?? 1,
+    days: data.days || {},
+  };
+}
+
+export function writeStats(dataDir, stats) {
+  const statsPath = path.join(dataDir, 'stats.json');
+  atomicWriteJson(statsPath, stats);
+}
+
+export function recordHookStats(dataDir, payload, nowMs = Date.now()) {
+  const stats = readStats(dataDir);
+  const today = localDateKey(nowMs);
+  const cutoffMs = nowMs - 14 * 24 * 60 * 60_000;
+  const nextDays = {};
+
+  for (const [key, val] of Object.entries(stats.days || {})) {
+    const parsed = Date.parse(`${key}T00:00:00`);
+    if (!Number.isNaN(parsed) && parsed >= cutoffMs - 24 * 60 * 60_000) {
+      nextDays[key] = val;
+    }
+  }
+
+  const day = nextDays[today] || {
+    turns: 0,
+    toolCalls: 0,
+    errors: 0,
+    activeMs: 0,
+    lastActiveAt: 0,
+    sessions: [],
+    tools: {},
+  };
+
+  const convId = payload?.conversationId || 'default';
+  const sessions = Array.isArray(day.sessions) ? day.sessions : [];
+  if (!sessions.includes(convId)) {
+    sessions.push(convId);
+  }
+
+  const event = payload?.hookEventName || '';
+  if (event === 'PreInvocation' && Number(payload?.invocationNum) === 0) {
+    day.turns = (Number(day.turns) || 0) + 1;
+  } else if (event === 'PreToolUse') {
+    day.toolCalls = (Number(day.toolCalls) || 0) + 1;
+    const toolName = payload?.toolCall?.name || 'unknown';
+    day.tools = day.tools && typeof day.tools === 'object' ? day.tools : {};
+    day.tools[toolName] = (Number(day.tools[toolName]) || 0) + 1;
+  } else if (event === 'PostToolUse' && payload?.error) {
+    day.errors = (Number(day.errors) || 0) + 1;
+  }
+
+  const lastAt = Number(day.lastActiveAt) || 0;
+  if (lastAt > 0 && nowMs > lastAt && nowMs - lastAt <= 120_000) {
+    day.activeMs = (Number(day.activeMs) || 0) + (nowMs - lastAt);
+  }
+  day.lastActiveAt = nowMs;
+  day.sessions = sessions;
+
+  nextDays[today] = day;
+  writeStats(dataDir, { version: 1, days: nextDays });
+}
+
 export function readConfig(dataDir) {
   const configPath = path.join(dataDir, 'config.json');
   const raw = readJsonSafe(configPath, {});

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { readState, resolveDataDir, writeState } from '../server/store.mjs';
+import { readState, recordHookStats, resolveDataDir, writeState } from '../server/store.mjs';
 
 const PRUNE_AGE_MS = 2 * 60 * 60_000;
 
@@ -111,6 +111,8 @@ function main() {
       updatedAt: now,
       conversations: nextConversations,
     });
+
+    recordHookStats(dataDir, payload, now);
   } catch {
     // Fail open: never block the Antigravity agent loop
   }

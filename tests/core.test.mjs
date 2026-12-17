@@ -9,7 +9,9 @@ import {
   addCustomPet,
   computeEffectiveState,
   listPets,
+  localDateKey,
   readState,
+  readStats,
 } from '../server/store.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -212,6 +214,28 @@ test('server/mcp.mjs handles initialize, tools/list, pet_list, pet_select, pet_s
     assert.equal(statusData.config.petId, 'pixel-cat');
   } finally {
     child.kill();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('hook.mjs records daily local activity stats into stats.json', () => {
+  const dataDir = makeTempDir();
+  try {
+    runHook(dataDir, { hookEventName: 'SessionStart', conversationId: 's1' });
+    runHook(dataDir, { hookEventName: 'PreInvocation', conversationId: 's1', invocationNum: 0 });
+    runHook(dataDir, { hookEventName: 'PreToolUse', conversationId: 's1', toolCall: { name: 'edit_file' } });
+    runHook(dataDir, { hookEventName: 'PostToolUse', conversationId: 's1', toolCall: { name: 'run_command' }, error: 'fail' });
+
+    const stats = readStats(dataDir);
+    const today = localDateKey();
+    const day = stats.days[today];
+    assert.ok(day);
+    assert.equal(day.turns, 1);
+    assert.equal(day.toolCalls, 1);
+    assert.equal(day.errors, 1);
+    assert.deepEqual(day.sessions, ['s1']);
+    assert.equal(day.tools.edit_file, 1);
+  } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });

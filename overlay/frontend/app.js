@@ -179,64 +179,73 @@ function switchTab(tab) {
   }
 }
 
-function buildRingSvg(percent) {
-  const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
-  const r = 8;
-  const c = 2 * Math.PI * r;
-  const offset = c * (1 - clamped / 100);
-  const stroke = clamped <= 20 ? '#f87171' : clamped <= 50 ? '#fbbf24' : '#4ade80';
-  return `
-    <svg class="ring-svg" viewBox="0 0 22 22">
-      <circle class="ring-bg" cx="11" cy="11" r="${r}"></circle>
-      <circle class="ring-fg" cx="11" cy="11" r="${r}"
-        style="stroke:${stroke};stroke-dasharray:${c};stroke-dashoffset:${offset}"></circle>
-    </svg>
-  `;
-}
-
-async function loadUsage(force) {
-  usageContentEl.innerHTML = '<div class="muted">사용량을 조회하는 중...</div>';
-  const res = await goApi()?.GetUsage(Boolean(force));
-  if (!res) {
-    usageContentEl.innerHTML = '<div class="usage-fallback">사용량 정보를 가져올 수 없습니다.</div>';
+async function loadUsage() {
+  usageContentEl.innerHTML = '<div class="muted">활동 통계를 불러오는 중...</div>';
+  const stats = await goApi()?.GetLocalStats();
+  if (!stats) {
+    usageContentEl.innerHTML = '<div class="usage-fallback">활동 통계를 가져올 수 없습니다.</div>';
     return;
   }
 
-  if (!res.available) {
-    usageContentEl.innerHTML = `<div class="usage-fallback">${escapeHtml(res.message || 'agy CLI를 찾을 수 없습니다.')}</div>`;
-    return;
-  }
+  const today = stats.today || {};
+  const week = stats.week || {};
+  const topTools = stats.topTools || [];
 
-  if (res.groups && res.groups.length > 0) {
-    usageContentEl.innerHTML = res.groups
-      .map(
-        (g) => `
-        <div class="usage-group">
-          <div class="usage-group-title">${escapeHtml(g.name)}</div>
-          ${(g.limits || [])
-            .map(
-              (l) => `
-            <div class="usage-row">
-              <div class="usage-meta">
-                <span class="usage-label">${escapeHtml(l.label)}</span>
-                ${l.resetText ? `<span class="usage-reset">${escapeHtml(l.resetText)}</span>` : ''}
-              </div>
-              <div class="usage-right">
-                <span class="usage-pct">${Math.round(l.remainingPercent)}% left</span>
-                ${buildRingSvg(l.remainingPercent)}
-              </div>
-            </div>
-          `
-            )
-            .join('')}
+  const toolsHtml =
+    topTools.length > 0
+      ? topTools
+          .map(
+            (t) => `
+          <div class="tool-row">
+            <span>${escapeHtml(t.name)}</span>
+            <span class="tool-count">${t.count}회</span>
+          </div>`
+          )
+          .join('')
+      : '<div class="muted">오늘 실행된 툴 기록이 아직 없습니다.</div>';
+
+  usageContentEl.innerHTML = `
+    <div class="section">
+      <div class="section-title">오늘의 활동 (${escapeHtml(stats.date || '')})</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-value">${today.turns || 0}</span>
+          <span class="stat-label">대화 턴</span>
         </div>
-      `
-      )
-      .join('');
-    return;
-  }
+        <div class="stat-card">
+          <span class="stat-value">${today.toolCalls || 0}</span>
+          <span class="stat-label">툴 실행</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value">${today.activeMinutes || 0}분</span>
+          <span class="stat-label">활성 시간</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-value">${today.sessions || 0}</span>
+          <span class="stat-label">대화 세션</span>
+        </div>
+      </div>
+    </div>
 
-  usageContentEl.innerHTML = `<pre class="raw-pre">${escapeHtml(res.rawText || '표시할 사용량 데이터가 없습니다.')}</pre>`;
+    <div class="section">
+      <div class="section-title">최근 7일 요약</div>
+      <div class="week-summary">
+        <span>턴 ${week.turns || 0}</span>
+        <span>툴 ${week.toolCalls || 0}</span>
+        <span>${week.activeMinutes || 0}분</span>
+        <span>오류 ${week.errors || 0}</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">오늘 자주 쓴 툴</div>
+      <div class="tool-list">${toolsHtml}</div>
+    </div>
+
+    <div class="future-note">
+      ※ Antigravity 공식 플러그인 사용량(%) API가 제공되면 남은 할당량 표시를 연동할 예정입니다.
+    </div>
+  `;
 }
 
 function renderSettings(snap) {
@@ -307,7 +316,7 @@ function initPanelMode(snap, initialTab) {
 
   tabBtnUsage.addEventListener('click', () => switchTab('usage'));
   tabBtnSettings.addEventListener('click', () => switchTab('settings'));
-  btnRefreshUsage.addEventListener('click', () => loadUsage(true));
+  btnRefreshUsage.addEventListener('click', () => loadUsage());
   btnClosePanel.addEventListener('click', () => goApi()?.ClosePanel());
 
   document.querySelectorAll('.seg-btn[data-scale]').forEach((btn) => {

@@ -91,3 +91,7 @@ Antigravity의 **Plugins** 메뉴에서 **Agy Pet**을 `Enable` 하면 펫이 �
   }
 }
 ```
+
+## Roadmap / Future Notes
+
+- **Antigravity App 공식 사용량(%) 연동**: 현재 Antigravity Desktop App은 플러그인이 계정 남은 할당량(Weekly / 5h `%` 및 리셋 시간)을 직접 조회할 수 있는 공식 공개 API를 제공하지 않습니다. 현재는 `agy` CLI 설치 없이 훅 기반 **로컬 활동 통계(오늘/최근 7일 턴 수, 툴 실행, 활성 시간)**를 제공하며, 추후 Antigravity가 공식 플러그인 할당량 API를 제공하면 이를 연동할 계획입니다.

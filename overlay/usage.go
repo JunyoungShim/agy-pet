@@ -1,188 +1,111 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
-	"fmt"
-	"os/exec"
-	"strings"
+	"os"
+	"path/filepath"
+	"sort"
 	"time"
 )
 
-type UsageLimit struct {
-	Label            string  `json:"label"`
-	RemainingPercent float64 `json:"remainingPercent"`
-	ResetText        string  `json:"resetText"`
+// TODO(future): Once Antigravity exposes a public plugin API for account quota
+// (Weekly / 5-hour remaining % and reset countdowns), integrate it here without
+// requiring the standalone `agy` CLI.
+
+type ToolStat struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
 }
 
-type UsageGroup struct {
-	Name   string       `json:"name"`
-	Limits []UsageLimit `json:"limits"`
+type PeriodStats struct {
+	Turns         int `json:"turns"`
+	ToolCalls     int `json:"toolCalls"`
+	Errors        int `json:"errors"`
+	Sessions      int `json:"sessions"`
+	ActiveMinutes int `json:"activeMinutes"`
 }
 
-type UsageResult struct {
-	Available bool         `json:"available"`
-	Message   string       `json:"message,omitempty"`
-	Groups    []UsageGroup `json:"groups,omitempty"`
-	RawText   string       `json:"rawText,omitempty"`
-	FetchedAt int64        `json:"fetchedAt"`
+type LocalStatsResult struct {
+	Date                string      `json:"date"`
+	Today               PeriodStats `json:"today"`
+	Week                PeriodStats `json:"week"`
+	ActiveConversations int         `json:"activeConversations"`
+	TopTools            []ToolStat  `json:"topTools"`
+	UpdatedAt           int64       `json:"updatedAt"`
 }
 
-func (a *App) GetUsage(forceRefresh bool) UsageResult {
-	a.usageMu.Lock()
-	defer a.usageMu.Unlock()
-
-	if !forceRefresh && a.usageCache != nil && time.Since(a.usageCacheAt) < 30*time.Second {
-		return *a.usageCache
-	}
-
-	agyBin, err := exec.LookPath("agy")
-	if err != nil {
-		res := UsageResult{
-			Available: false,
-			Message:   "agy CLI(v1.5.22+)가 PATH에 설치되어 있지 않습니다. Antigravity 앱 우측 하단 모델 메뉴(View Usage) 또는 Settings > Models에서 확인하거나 agy CLI를 설치해 주세요.",
-			FetchedAt: time.Now().UnixMilli(),
-		}
-		a.usageCache = &res
-		a.usageCacheAt = time.Now()
-		return res
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, agyBin, "usage", "--json")
-	hideCmdWindow(cmd)
-	out, err := cmd.CombinedOutput()
-	text := strings.TrimSpace(string(out))
-
-	if err != nil {
-		res := UsageResult{
-			Available: false,
-			Message:   fmt.Sprintf("사용량 조회 실패: %v", err),
-			RawText:   text,
-			FetchedAt: time.Now().UnixMilli(),
-		}
-		return res
-	}
-
-	groups := parseUsageJSON(text)
-	res := UsageResult{
-		Available: true,
-		Groups:    groups,
-		RawText:   text,
-		FetchedAt: time.Now().UnixMilli(),
-	}
-	if len(groups) == 0 && text != "" {
-		res.Message = "사용량 데이터를 텍스트로 표시합니다."
-	}
-	a.usageCache = &res
-	a.usageCacheAt = time.Now()
-	return res
+type dayStatsFile struct {
+	Turns        int            `json:"turns"`
+	ToolCalls    int            `json:"toolCalls"`
+	Errors       int            `json:"errors"`
+	ActiveMs     int64          `json:"activeMs"`
+	LastActiveAt int64          `json:"lastActiveAt"`
+	Sessions     []string       `json:"sessions"`
+	Tools        map[string]int `json:"tools"`
 }
 
-func parseUsageJSON(raw string) []UsageGroup {
-	if raw == "" {
-		return nil
-	}
-	var parsed interface{}
-	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
-		return nil
+type statsFile struct {
+	Version int                     `json:"version"`
+	Days    map[string]dayStatsFile `json:"days"`
+}
+
+func (a *App) GetLocalStats() LocalStatsResult {
+	now := time.Now()
+	todayKey := now.Format("2006-01-02")
+
+	var sf statsFile
+	if raw, err := os.ReadFile(filepath.Join(a.dataDir, "stats.json")); err == nil {
+		_ = json.Unmarshal(raw, &sf)
 	}
 
-	groupMap := map[string][]UsageLimit{}
-	var groupOrder []string
-
-	addLimit := func(groupName string, lim UsageLimit) {
-		if groupName == "" {
-			groupName = "Antigravity Models"
+	var today PeriodStats
+	var topTools []ToolStat
+	if d, ok := sf.Days[todayKey]; ok {
+		today = PeriodStats{
+			Turns:         d.Turns,
+			ToolCalls:     d.ToolCalls,
+			Errors:        d.Errors,
+			Sessions:      len(d.Sessions),
+			ActiveMinutes: int(d.ActiveMs / 60000),
 		}
-		if _, exists := groupMap[groupName]; !exists {
-			groupOrder = append(groupOrder, groupName)
+		for name, count := range d.Tools {
+			topTools = append(topTools, ToolStat{Name: name, Count: count})
 		}
-		groupMap[groupName] = append(groupMap[groupName], lim)
-	}
-
-	var walk func(node interface{}, currentGroup string)
-	walk = func(node interface{}, currentGroup string) {
-		switch v := node.(type) {
-		case []interface{}:
-			for _, item := range v {
-				walk(item, currentGroup)
+		sort.Slice(topTools, func(i, j int) bool {
+			if topTools[i].Count != topTools[j].Count {
+				return topTools[i].Count > topTools[j].Count
 			}
-		case map[string]interface{}:
-			grp := currentGroup
-			for _, k := range []string{"group", "modelGroup", "model_group", "category", "title", "name"} {
-				if s, ok := v[k].(string); ok && s != "" {
-					if _, hasLimits := v["limits"]; hasLimits || v["quotas"] != nil || v["models"] != nil {
-						grp = s
-					}
-				}
-			}
-
-			// Check if this map itself represents a limit row
-			var pct *float64
-			for _, k := range []string{"remainingPercent", "remaining_percent", "percentRemaining", "remaining", "leftPercent"} {
-				if num, ok := toFloat(v[k]); ok {
-					pct = &num
-					break
-				}
-			}
-			if pct != nil {
-				label := firstString(v, "label", "limitName", "limit_name", "window", "type", "name")
-				if label == "" {
-					label = "Limit"
-				}
-				reset := firstString(v, "resetIn", "reset_in", "resetsIn", "resets_in", "resetTime", "reset_time", "resetAt", "reset_at")
-				gName := firstString(v, "group", "modelGroup", "model_group", "category")
-				if gName == "" {
-					gName = grp
-				}
-				addLimit(gName, UsageLimit{
-					Label:            label,
-					RemainingPercent: *pct,
-					ResetText:        reset,
-				})
-				return
-			}
-
-			for _, sub := range v {
-				walk(sub, grp)
-			}
-		}
-	}
-
-	walk(parsed, "Antigravity Models")
-
-	var groups []UsageGroup
-	for _, name := range groupOrder {
-		groups = append(groups, UsageGroup{
-			Name:   name,
-			Limits: groupMap[name],
+			return topTools[i].Name < topTools[j].Name
 		})
-	}
-	return groups
-}
-
-func firstString(m map[string]interface{}, keys ...string) string {
-	for _, k := range keys {
-		if s, ok := m[k].(string); ok && s != "" {
-			return s
+		if len(topTools) > 4 {
+			topTools = topTools[:4]
 		}
 	}
-	return ""
-}
 
-func toFloat(val interface{}) (float64, bool) {
-	switch n := val.(type) {
-	case float64:
-		if n >= 0 && n <= 1 {
-			return n * 100, true
+	var weekActiveMs int64
+	var week PeriodStats
+	for i := 0; i < 7; i++ {
+		key := now.AddDate(0, 0, -i).Format("2006-01-02")
+		if d, ok := sf.Days[key]; ok {
+			week.Turns += d.Turns
+			week.ToolCalls += d.ToolCalls
+			week.Errors += d.Errors
+			week.Sessions += len(d.Sessions)
+			weekActiveMs += d.ActiveMs
 		}
-		return n, true
-	case int:
-		return float64(n), true
-	default:
-		return 0, false
+	}
+	week.ActiveMinutes = int(weekActiveMs / 60000)
+
+	st := a.readState()
+	cfg := a.readConfig()
+	eff := computeEffective(st, cfg, now.UnixMilli())
+
+	return LocalStatsResult{
+		Date:                todayKey,
+		Today:               today,
+		Week:                week,
+		ActiveConversations: eff.ActiveCount,
+		TopTools:            topTools,
+		UpdatedAt:           now.UnixMilli(),
 	}
 }

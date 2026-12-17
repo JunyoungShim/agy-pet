@@ -99,14 +99,11 @@ type App struct {
 	parentPID    int
 	mode         string
 	initialTab   string
-	anchorX      int
-	anchorY      int
-	mu           sync.Mutex
-	usageMu      sync.Mutex
-	usageCache   *UsageResult
-	usageCacheAt time.Time
-	watcher      *fsnotify.Watcher
-	stopCh       chan struct{}
+	anchorX    int
+	anchorY    int
+	mu         sync.Mutex
+	watcher    *fsnotify.Watcher
+	stopCh     chan struct{}
 }
 
 func NewApp(dataDir, assetsDir string, parentPID int, mode, initialTab string, anchorX, anchorY int) *App {

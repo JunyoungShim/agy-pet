@@ -8,9 +8,9 @@ export function DeleteCustomPet(arg1:string):Promise<main.Snapshot>;
 
 export function GetBootMode():Promise<{[key: string]: string}>;
 
-export function GetSnapshot():Promise<main.Snapshot>;
+export function GetLocalStats():Promise<main.LocalStatsResult>;
 
-export function GetUsage(arg1:boolean):Promise<main.UsageResult>;
+export function GetSnapshot():Promise<main.Snapshot>;
 
 export function Hide():Promise<void>;
 

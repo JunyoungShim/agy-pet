@@ -14,12 +14,12 @@ export function GetBootMode() {
   return window['go']['main']['App']['GetBootMode']();
 }
 
-export function GetSnapshot() {
-  return window['go']['main']['App']['GetSnapshot']();
+export function GetLocalStats() {
+  return window['go']['main']['App']['GetLocalStats']();
 }
 
-export function GetUsage(arg1) {
-  return window['go']['main']['App']['GetUsage'](arg1);
+export function GetSnapshot() {
+  return window['go']['main']['App']['GetSnapshot']();
 }
 
 export function Hide() {

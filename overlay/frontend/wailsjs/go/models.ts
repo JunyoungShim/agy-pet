@@ -20,6 +20,81 @@ export namespace main {
 	        this.updatedAt = source["updatedAt"];
 	    }
 	}
+	export class ToolStat {
+	    name: string;
+	    count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ToolStat(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.count = source["count"];
+	    }
+	}
+	export class PeriodStats {
+	    turns: number;
+	    toolCalls: number;
+	    errors: number;
+	    sessions: number;
+	    activeMinutes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PeriodStats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.turns = source["turns"];
+	        this.toolCalls = source["toolCalls"];
+	        this.errors = source["errors"];
+	        this.sessions = source["sessions"];
+	        this.activeMinutes = source["activeMinutes"];
+	    }
+	}
+	export class LocalStatsResult {
+	    date: string;
+	    today: PeriodStats;
+	    week: PeriodStats;
+	    activeConversations: number;
+	    topTools: ToolStat[];
+	    updatedAt: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new LocalStatsResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.date = source["date"];
+	        this.today = this.convertValues(source["today"], PeriodStats);
+	        this.week = this.convertValues(source["week"], PeriodStats);
+	        this.activeConversations = source["activeConversations"];
+	        this.topTools = this.convertValues(source["topTools"], ToolStat);
+	        this.updatedAt = source["updatedAt"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class Position {
 	    x: number;
 	    y: number;
@@ -200,93 +275,6 @@ export namespace main {
 		}
 	}
 	
-	export class UsageLimit {
-	    label: string;
-	    remainingPercent: number;
-	    resetText: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new UsageLimit(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.label = source["label"];
-	        this.remainingPercent = source["remainingPercent"];
-	        this.resetText = source["resetText"];
-	    }
-	}
-	export class UsageGroup {
-	    name: string;
-	    limits: UsageLimit[];
-	
-	    static createFrom(source: any = {}) {
-	        return new UsageGroup(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.limits = this.convertValues(source["limits"], UsageLimit);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	
-	export class UsageResult {
-	    available: boolean;
-	    message?: string;
-	    groups?: UsageGroup[];
-	    rawText?: string;
-	    fetchedAt: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new UsageResult(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.available = source["available"];
-	        this.message = source["message"];
-	        this.groups = this.convertValues(source["groups"], UsageGroup);
-	        this.rawText = source["rawText"];
-	        this.fetchedAt = source["fetchedAt"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
 
 }
 
