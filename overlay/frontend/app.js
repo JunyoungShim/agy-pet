@@ -523,11 +523,28 @@ function initPanelMode(snap, initialTab) {
     petCollapseBtn.classList.toggle('collapsed', collapsed);
   });
 
+  let scaleThrottle = null;
+  let lastScaleSent = 0;
+
   scaleSlider.addEventListener('input', () => {
-    updateSliderVisual(Number(scaleSlider.value));
+    const pct = Number(scaleSlider.value);
+    updateSliderVisual(pct);
+    const ratio = pct / 100;
+    const now = Date.now();
+    if (now - lastScaleSent >= 60) {
+      lastScaleSent = now;
+      goApi()?.UpdateConfig({ scale: ratio });
+    } else {
+      clearTimeout(scaleThrottle);
+      scaleThrottle = setTimeout(() => {
+        lastScaleSent = Date.now();
+        goApi()?.UpdateConfig({ scale: Number(scaleSlider.value) / 100 });
+      }, 60);
+    }
   });
 
   scaleSlider.addEventListener('change', async () => {
+    clearTimeout(scaleThrottle);
     const ratio = Number(scaleSlider.value) / 100;
     const next = await goApi()?.UpdateConfig({ scale: ratio });
     if (next) renderSettings(next);
