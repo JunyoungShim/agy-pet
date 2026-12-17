@@ -53,14 +53,14 @@ func main() {
 	if *mode == "panel" {
 		err := wails.Run(&options.App{
 			Title:            "Agy Pet Panel",
-			Width:            360,
-			Height:           460,
+			Width:            340,
+			Height:           416,
 			MinWidth:         320,
 			MinHeight:        360,
 			DisableResize:    false,
 			Frameless:        true,
 			AlwaysOnTop:      true,
-			BackgroundColour: &options.RGBA{R: 15, G: 23, B: 42, A: 255},
+			BackgroundColour: &options.RGBA{R: 18, G: 18, B: 21, A: 255},
 			AssetServer: &assetserver.Options{
 				Assets: assets,
 			},

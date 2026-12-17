@@ -48,8 +48,8 @@
         </div>
 
         <div class="section">
-          <div class="section-title">커스텀 펫 업로드</div>
-          <button id="btn-pick-image" class="upload-btn">+ 이미지 업로드 (.png, .webp, .gif)</button>
+          <div class="section-title">커스텀 펫</div>
+          <button id="btn-pick-image" class="upload-btn">+ 커스텀 펫 추가</button>
           <div id="upload-preview-box" class="upload-preview-box hidden">
             <img id="upload-preview-img" class="upload-preview-img" alt="preview" />
             <div class="upload-form">
@@ -73,12 +73,18 @@
             </div>
           </div>
           <label class="setting-row toggle-row">
-            <span>말풍선 표시 (작업 시)</span>
-            <input id="chk-bubble" type="checkbox" />
+            <span>말풍선 표시</span>
+            <span class="switch">
+              <input id="chk-bubble" type="checkbox" />
+              <span class="switch-slider"></span>
+            </span>
           </label>
           <label class="setting-row toggle-row">
-            <span>항상 위 (Always on Top)</span>
-            <input id="chk-topmost" type="checkbox" />
+            <span>항상 위</span>
+            <span class="switch">
+              <input id="chk-topmost" type="checkbox" />
+              <span class="switch-slider"></span>
+            </span>
           </label>
         </div>
       </section>

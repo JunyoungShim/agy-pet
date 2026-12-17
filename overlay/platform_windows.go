@@ -159,8 +159,8 @@ func showNativeContextMenu(title string) string {
 	cmdID, _, _ := procTrackPopupMenu.Call(
 		hMenu,
 		tpmReturnCmd|tpmRightBtn|tpmNoNotify,
-		uintptr(pt.X),
-		uintptr(pt.Y),
+		uintptr(pt.X+8),
+		uintptr(pt.Y+8),
 		0,
 		tmpHwnd,
 		0,

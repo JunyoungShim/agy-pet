@@ -266,16 +266,25 @@ function renderSettings(snap) {
       if (next) renderSettings(next);
     };
 
-    const img = document.createElement('img');
-    img.className = 'pet-thumb';
-    img.src = p.thumbUrl || '';
-    img.alt = p.name;
+    const thumb = document.createElement('div');
+    thumb.className = 'pet-thumb-box';
+    if (p.thumbUrl) {
+      thumb.style.backgroundImage = `url("${p.thumbUrl}")`;
+      const frames = Number(p.thumbFrames) || 1;
+      if (p.mode === 'spritesheet' && frames > 1) {
+        thumb.style.backgroundSize = `${44 * frames}px 44px`;
+        thumb.style.backgroundPosition = '0 0';
+      } else {
+        thumb.style.backgroundSize = 'contain';
+        thumb.style.backgroundPosition = 'center';
+      }
+    }
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'pet-card-name';
     nameSpan.textContent = p.name;
 
-    card.appendChild(img);
+    card.appendChild(thumb);
     card.appendChild(nameSpan);
 
     if (p.source === 'custom') {

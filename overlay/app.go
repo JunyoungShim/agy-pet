@@ -78,11 +78,12 @@ type PetManifest struct {
 }
 
 type PetSummary struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Mode     string `json:"mode"`
-	Source   string `json:"source"`
-	ThumbURL string `json:"thumbUrl,omitempty"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Mode        string `json:"mode"`
+	Source      string `json:"source"`
+	ThumbURL    string `json:"thumbUrl,omitempty"`
+	ThumbFrames int    `json:"thumbFrames"`
 }
 
 type Snapshot struct {
@@ -590,17 +591,22 @@ func (a *App) GetSnapshot() Snapshot {
 	var active *PetManifest
 	for _, p := range allPets {
 		thumb := ""
+		thumbFrames := 1
 		if p.Mode == "single" && p.Image != "" {
 			thumb = encodeFileDataURL(filepath.Join(p.Dir, p.Image))
 		} else if spec, ok := p.States["idle"]; ok {
 			thumb = encodeFileDataURL(filepath.Join(p.Dir, spec.Sprite))
+			if spec.Frames > 1 {
+				thumbFrames = spec.Frames
+			}
 		}
 		summaries = append(summaries, PetSummary{
-			ID:       p.ID,
-			Name:     p.Name,
-			Mode:     p.Mode,
-			Source:   p.Source,
-			ThumbURL: thumb,
+			ID:          p.ID,
+			Name:        p.Name,
+			Mode:        p.Mode,
+			Source:      p.Source,
+			ThumbURL:    thumb,
+			ThumbFrames: thumbFrames,
 		})
 		if p.ID == cfg.PetID {
 			active = a.hydratePet(p)

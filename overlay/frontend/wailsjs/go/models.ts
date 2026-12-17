@@ -223,6 +223,7 @@ export namespace main {
 	    mode: string;
 	    source: string;
 	    thumbUrl?: string;
+	    thumbFrames: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new PetSummary(source);
@@ -235,6 +236,7 @@ export namespace main {
 	        this.mode = source["mode"];
 	        this.source = source["source"];
 	        this.thumbUrl = source["thumbUrl"];
+	        this.thumbFrames = source["thumbFrames"];
 	    }
 	}
 	
