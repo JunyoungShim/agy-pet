@@ -30,7 +30,7 @@ type PetConfig struct {
 	Visible       bool     `json:"visible"`
 	AutoLaunch    bool     `json:"autoLaunch"`
 	AlwaysOnTop   bool     `json:"alwaysOnTop"`
-	Scale         int      `json:"scale"`
+	Scale         float64  `json:"scale"`
 	ShowBubble    bool     `json:"showBubble"`
 	FollowCursor  bool     `json:"followCursor"`
 	SleepAfterSec int      `json:"sleepAfterSec"`
@@ -429,8 +429,12 @@ func (a *App) readConfig() PetConfig {
 		return cfg
 	}
 	_ = json.Unmarshal(raw, &cfg)
-	if cfg.Scale < 1 || cfg.Scale > 3 {
-		cfg.Scale = 2
+	if cfg.Scale <= 0 {
+		cfg.Scale = 2.0
+	} else if cfg.Scale < 0.5 {
+		cfg.Scale = 0.5
+	} else if cfg.Scale > 3.0 {
+		cfg.Scale = 3.0
 	}
 	if cfg.SleepAfterSec < 10 {
 		cfg.SleepAfterSec = 180
@@ -703,8 +707,13 @@ func (a *App) SelectPet(id string) Snapshot {
 
 func (a *App) UpdateConfig(patch map[string]interface{}) Snapshot {
 	cfg := a.readConfig()
-	if v, ok := patch["scale"].(float64); ok && v >= 1 && v <= 3 {
-		cfg.Scale = int(v)
+	if v, ok := patch["scale"].(float64); ok {
+		if v < 0.5 {
+			v = 0.5
+		} else if v > 3.0 {
+			v = 3.0
+		}
+		cfg.Scale = float64(int(v*100+0.5)) / 100
 	}
 	if v, ok := patch["showBubble"].(bool); ok {
 		cfg.ShowBubble = v

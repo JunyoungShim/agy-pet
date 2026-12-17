@@ -43,8 +43,16 @@
       <!-- Settings Tab -->
       <section id="tab-settings" class="tab-pane hidden">
         <div class="section">
-          <div class="section-title">펫 선택</div>
-          <div id="pet-grid" class="pet-grid"></div>
+          <button id="pet-collapse-btn" class="section-header-btn" type="button">
+            <span class="section-header-left">
+              <span class="section-title">펫 선택</span>
+              <span id="active-pet-pill" class="active-pet-pill"></span>
+            </span>
+            <span id="pet-collapse-icon" class="chevron">▾</span>
+          </button>
+          <div id="pet-grid-wrap" class="pet-grid-wrap">
+            <div id="pet-grid" class="pet-grid"></div>
+          </div>
         </div>
 
         <div class="section">
@@ -65,12 +73,17 @@
 
         <div class="section">
           <div class="section-title">표시 설정</div>
-          <div class="setting-row">
-            <span>크기</span>
-            <div class="seg-group">
-              <button class="seg-btn" data-scale="1">1x</button>
-              <button class="seg-btn" data-scale="2">2x</button>
-              <button class="seg-btn" data-scale="3">3x</button>
+          <div class="setting-row scale-row">
+            <div class="scale-header">
+              <span>크기 비율</span>
+              <span id="scale-value" class="scale-badge">200%</span>
+            </div>
+            <input id="scale-slider" class="scale-slider" type="range" min="50" max="300" step="10" value="200" />
+            <div class="scale-ticks">
+              <span>50%</span>
+              <span>100%</span>
+              <span>200%</span>
+              <span>300%</span>
             </div>
           </div>
           <label class="setting-row toggle-row">

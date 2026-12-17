@@ -88,7 +88,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        scale: { type: 'number', enum: [1, 2, 3], description: 'Pixel scale multiplier (1, 2, or 3).' },
+        scale: { type: 'number', minimum: 0.5, maximum: 3.0, description: 'Pixel scale ratio (0.5 to 3.0).' },
         showBubble: { type: 'boolean', description: 'Show status speech bubble above pet.' },
         alwaysOnTop: { type: 'boolean', description: 'Keep floating window above other windows.' },
         sleepAfterSec: { type: 'number', description: 'Seconds of inactivity before pet sleeps.' },
@@ -188,7 +188,10 @@ function handleToolCall(name, args = {}) {
 
     case 'pet_config': {
       const patch = {};
-      if (args.scale !== undefined) patch.scale = Number(args.scale);
+      if (args.scale !== undefined) {
+        const s = Math.min(3.0, Math.max(0.5, Number(args.scale) || 2.0));
+        patch.scale = Math.round(s * 100) / 100;
+      }
       if (args.showBubble !== undefined) patch.showBubble = Boolean(args.showBubble);
       if (args.alwaysOnTop !== undefined) patch.alwaysOnTop = Boolean(args.alwaysOnTop);
       if (args.sleepAfterSec !== undefined) patch.sleepAfterSec = Math.max(10, Number(args.sleepAfterSec));

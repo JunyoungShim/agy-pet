@@ -137,8 +137,8 @@ function renderPet(snap) {
   const scale = Number(cfg.scale) || 2;
   const fw = Number(pet.frameWidth) || 32;
   const fh = Number(pet.frameHeight) || 32;
-  const drawW = fw * scale;
-  const drawH = fh * scale;
+  const drawW = Math.round(fw * scale);
+  const drawH = Math.round(fh * scale);
   lastDrawW = drawW;
   lastDrawH = drawH;
 
@@ -288,7 +288,12 @@ const tabBtnSettings = document.getElementById('tab-btn-settings');
 const tabUsagePane = document.getElementById('tab-usage');
 const tabSettingsPane = document.getElementById('tab-settings');
 const usageContentEl = document.getElementById('usage-content');
+const petCollapseBtn = document.getElementById('pet-collapse-btn');
+const petGridWrap = document.getElementById('pet-grid-wrap');
+const activePetPill = document.getElementById('active-pet-pill');
 const petGridEl = document.getElementById('pet-grid');
+const scaleSlider = document.getElementById('scale-slider');
+const scaleValueEl = document.getElementById('scale-value');
 const btnRefreshUsage = document.getElementById('btn-refresh-usage');
 const btnClosePanel = document.getElementById('btn-close-panel');
 const btnPickImage = document.getElementById('btn-pick-image');
@@ -472,12 +477,23 @@ function renderSettings(snap) {
     petGridEl.appendChild(card);
   }
 
-  document.querySelectorAll('.seg-btn[data-scale]').forEach((b) => {
-    b.classList.toggle('active', Number(b.dataset.scale) === Number(cfg.scale));
-  });
+  const activePet = pets.find((p) => p.id === cfg.petId);
+  if (activePetPill) {
+    activePetPill.textContent = activePet ? activePet.name : cfg.petId || '';
+  }
+
+  const pct = Math.round((Number(cfg.scale) || 2) * 100);
+  scaleSlider.value = String(pct);
+  updateSliderVisual(pct);
   chkBubble.checked = Boolean(cfg.showBubble);
   chkTopmost.checked = Boolean(cfg.alwaysOnTop);
   chkFollow.checked = cfg.followCursor !== false;
+}
+
+function updateSliderVisual(pct) {
+  scaleValueEl.textContent = `${pct}%`;
+  const ratio = ((pct - 50) / (300 - 50)) * 100;
+  scaleSlider.style.background = `linear-gradient(to right, #60a5fa 0%, #60a5fa ${ratio}%, #2e2e36 ${ratio}%, #2e2e36 100%)`;
 }
 
 function escapeHtml(str) {
@@ -502,11 +518,19 @@ function initPanelMode(snap, initialTab) {
   btnRefreshUsage.addEventListener('click', () => loadUsage());
   btnClosePanel.addEventListener('click', () => goApi()?.ClosePanel());
 
-  document.querySelectorAll('.seg-btn[data-scale]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const next = await goApi()?.UpdateConfig({ scale: Number(btn.dataset.scale) });
-      if (next) renderSettings(next);
-    });
+  petCollapseBtn.addEventListener('click', () => {
+    const collapsed = petGridWrap.classList.toggle('collapsed');
+    petCollapseBtn.classList.toggle('collapsed', collapsed);
+  });
+
+  scaleSlider.addEventListener('input', () => {
+    updateSliderVisual(Number(scaleSlider.value));
+  });
+
+  scaleSlider.addEventListener('change', async () => {
+    const ratio = Number(scaleSlider.value) / 100;
+    const next = await goApi()?.UpdateConfig({ scale: ratio });
+    if (next) renderSettings(next);
   });
 
   chkBubble.addEventListener('change', async () => {
