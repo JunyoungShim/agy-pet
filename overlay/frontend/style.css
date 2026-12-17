@@ -73,6 +73,19 @@ button:focus-visible {
   animation: agy-dot-pulse 1.5s ease-in-out infinite;
 }
 
+.bubble.needs-input {
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.bubble.needs-input .badge.needs_input {
+  animation: agy-amber-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes agy-amber-pulse {
+  0%, 100% { opacity: 0.75; transform: scale(0.92); box-shadow: 0 0 4px #fbbf24; }
+  50% { opacity: 1; transform: scale(1.2); box-shadow: 0 0 10px #fbbf24; }
+}
+
 .bubble.working .bubble-text {
   background: linear-gradient(90deg, #9ca3af 0%, #ffffff 45%, #ffffff 55%, #9ca3af 100%);
   background-size: 220% 100%;

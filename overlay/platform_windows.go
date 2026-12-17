@@ -19,6 +19,7 @@ var (
 	procShowWindow         = user32.NewProc("ShowWindow")
 	procGetCursorPos       = user32.NewProc("GetCursorPos")
 	procGetAsyncKeyState   = user32.NewProc("GetAsyncKeyState")
+	procGetWindowRect      = user32.NewProc("GetWindowRect")
 	procMonitorFromPoint   = user32.NewProc("MonitorFromPoint")
 	procGetMonitorInfoW    = user32.NewProc("GetMonitorInfoW")
 	procDwmSetWindowAttr   = dwmapi.NewProc("DwmSetWindowAttribute")
@@ -173,4 +174,21 @@ func centerWindowOnPointMonitor(ctx context.Context, title string, anchorX, anch
 	y := int(mi.RcWork.Top) + (workH-h)/2
 	setWindowPosAbsolute(ctx, title, x, y)
 	return true
+}
+
+func getWindowRectAbsolute(title string) (left, top, right, bottom int, ok bool) {
+	titlePtr, err := syscall.UTF16PtrFromString(title)
+	if err != nil {
+		return 0, 0, 0, 0, false
+	}
+	hwnd, _, _ := procFindWindowW.Call(0, uintptr(unsafe.Pointer(titlePtr)))
+	if hwnd == 0 {
+		return 0, 0, 0, 0, false
+	}
+	var rc winRect
+	ret, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&rc)))
+	if ret == 0 {
+		return 0, 0, 0, 0, false
+	}
+	return int(rc.Left), int(rc.Top), int(rc.Right), int(rc.Bottom), true
 }

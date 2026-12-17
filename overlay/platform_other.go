@@ -43,3 +43,7 @@ func centerWindowOnPointMonitor(ctx context.Context, title string, anchorX, anch
 	}
 	return false
 }
+
+func getWindowRectAbsolute(title string) (left, top, right, bottom int, ok bool) {
+	return 0, 0, 0, 0, false
+}

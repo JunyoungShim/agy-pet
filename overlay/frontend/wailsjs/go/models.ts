@@ -119,6 +119,7 @@ export namespace main {
 	    scale: number;
 	    showBubble: boolean;
 	    followCursor: boolean;
+	    petPickerCollapsed: boolean;
 	    sleepAfterSec: number;
 	    position: Position;
 	
@@ -135,6 +136,7 @@ export namespace main {
 	        this.scale = source["scale"];
 	        this.showBubble = source["showBubble"];
 	        this.followCursor = source["followCursor"];
+	        this.petPickerCollapsed = source["petPickerCollapsed"];
 	        this.sleepAfterSec = source["sleepAfterSec"];
 	        this.position = this.convertValues(source["position"], Position);
 	    }

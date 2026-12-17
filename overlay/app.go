@@ -31,9 +31,10 @@ type PetConfig struct {
 	AutoLaunch    bool     `json:"autoLaunch"`
 	AlwaysOnTop   bool     `json:"alwaysOnTop"`
 	Scale         float64  `json:"scale"`
-	ShowBubble    bool     `json:"showBubble"`
-	FollowCursor  bool     `json:"followCursor"`
-	SleepAfterSec int      `json:"sleepAfterSec"`
+	ShowBubble         bool     `json:"showBubble"`
+	FollowCursor       bool     `json:"followCursor"`
+	PetPickerCollapsed bool     `json:"petPickerCollapsed"`
+	SleepAfterSec      int      `json:"sleepAfterSec"`
 	Position      Position `json:"position"`
 }
 
@@ -539,7 +540,7 @@ func computeEffective(st StateFile, cfg PetConfig, nowMs int64) EffectiveState {
 			detail = "sleeping"
 		}
 		summary := ""
-		if effState == "working" {
+		if effState == "working" || effState == "needs_input" {
 			summary = entry.Summary
 		}
 		cands = append(cands, candidate{
@@ -764,6 +765,9 @@ func (a *App) UpdateConfig(patch map[string]interface{}) Snapshot {
 			runtime.WindowSetAlwaysOnTop(a.ctx, v)
 		}
 	}
+	if v, ok := patch["petPickerCollapsed"].(bool); ok {
+		cfg.PetPickerCollapsed = v
+	}
 	_ = a.writeConfig(cfg)
 	snap := a.GetSnapshot()
 	runtime.EventsEmit(a.ctx, "pet:update", snap)
@@ -778,6 +782,17 @@ func (a *App) ResizeAnchored(newW, newH int) {
 	if oldW == newW && oldH == newH {
 		return
 	}
+	if oldL, _, oldR, oldB, ok := getWindowRectAbsolute("Agy Pet"); ok {
+		oldCenterX := (oldL + oldR) / 2
+		oldBottomY := oldB
+		runtime.WindowSetSize(a.ctx, newW, newH)
+		if newL, newT, newR, newB, ok2 := getWindowRectAbsolute("Agy Pet"); ok2 {
+			newX := oldCenterX - (newR-newL)/2
+			newY := oldBottomY - (newB-newT)
+			setWindowPosAbsolute(a.ctx, "Agy Pet", newX, newY)
+			return
+		}
+	}
 	x, y := runtime.WindowGetPosition(a.ctx)
 	newX := x + (oldW-newW)/2
 	newY := y + (oldH - newH)
@@ -789,7 +804,12 @@ func (a *App) SavePosition() {
 	if a.ctx == nil {
 		return
 	}
-	x, y := runtime.WindowGetPosition(a.ctx)
+	var x, y int
+	if left, top, _, _, ok := getWindowRectAbsolute("Agy Pet"); ok {
+		x, y = left, top
+	} else {
+		x, y = runtime.WindowGetPosition(a.ctx)
+	}
 	cfg := a.readConfig()
 	cfg.Position = Position{X: x, Y: y}
 	_ = a.writeConfig(cfg)
@@ -810,16 +830,24 @@ func (a *App) OpenPanel(tab string) {
 	if err != nil {
 		return
 	}
-	x, y := runtime.WindowGetPosition(a.ctx)
-	w, _ := runtime.WindowGetSize(a.ctx)
+	var anchorX, anchorY int
+	if left, top, right, _, ok := getWindowRectAbsolute("Agy Pet"); ok {
+		anchorX = (left + right) / 2
+		anchorY = top
+	} else {
+		x, y := runtime.WindowGetPosition(a.ctx)
+		w, _ := runtime.WindowGetSize(a.ctx)
+		anchorX = x + w/2
+		anchorY = y
+	}
 	cmd := exec.Command(
 		exe,
 		"--mode", "panel",
 		"--tab", tab,
 		"--data-dir", a.dataDir,
 		"--assets-dir", a.assetsDir,
-		"--anchor-x", strconv.Itoa(x+w/2),
-		"--anchor-y", strconv.Itoa(y),
+		"--anchor-x", strconv.Itoa(anchorX),
+		"--anchor-y", strconv.Itoa(anchorY),
 	)
 	_ = cmd.Start()
 }

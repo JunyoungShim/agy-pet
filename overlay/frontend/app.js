@@ -52,6 +52,16 @@ function formatBubbleText(eff) {
     } else {
       text = STATE_LABELS.working[eff?.detail] || STATE_LABELS.working.thinking;
     }
+  } else if (st === 'needs_input') {
+    if (summary) {
+      if (eff?.detail === 'approval') text = `${summary} 승인 대기...`;
+      else if (eff?.detail === 'review') text = `${summary} 검토 대기...`;
+      else text = `${summary} 확인 필요!`;
+    } else {
+      if (eff?.detail === 'approval') text = '승인이 필요해요!';
+      else if (eff?.detail === 'review') text = '검토가 필요해요!';
+      else text = STATE_LABELS.needs_input;
+    }
   } else {
     text = STATE_LABELS[st] || '대기 중';
   }
@@ -138,11 +148,12 @@ function renderPet(snap) {
   if (cfg.showBubble && stateName !== 'idle' && stateName !== 'sleeping') {
     bubbleEl.classList.remove('hidden');
     bubbleEl.classList.toggle('working', stateName === 'working');
+    bubbleEl.classList.toggle('needs-input', stateName === 'needs_input');
     badgeEl.className = `badge ${stateName}`;
     bubbleTextEl.textContent = formatBubbleText(eff);
   } else {
     bubbleEl.classList.add('hidden');
-    bubbleEl.classList.remove('working');
+    bubbleEl.classList.remove('working', 'needs-input');
   }
 
   if (!pet) return;
@@ -537,6 +548,10 @@ function renderSettings(snap) {
   chkBubble.checked = Boolean(cfg.showBubble);
   chkTopmost.checked = Boolean(cfg.alwaysOnTop);
   chkFollow.checked = cfg.followCursor !== false;
+
+  const collapsed = Boolean(cfg.petPickerCollapsed);
+  petGridWrap.classList.toggle('collapsed', collapsed);
+  petCollapseBtn.classList.toggle('collapsed', collapsed);
 }
 
 function updateSliderVisual(pct) {
@@ -569,9 +584,10 @@ function initPanelMode(snap, initialTab) {
   btnRefreshUsage.addEventListener('click', () => loadUsage());
   btnClosePanel.addEventListener('click', () => goApi()?.ClosePanel());
 
-  petCollapseBtn.addEventListener('click', () => {
+  petCollapseBtn.addEventListener('click', async () => {
     const collapsed = petGridWrap.classList.toggle('collapsed');
     petCollapseBtn.classList.toggle('collapsed', collapsed);
+    await goApi()?.UpdateConfig({ petPickerCollapsed: collapsed });
   });
 
   let scaleThrottle = null;

@@ -62,6 +62,12 @@ function mapHookPayload(payload) {
       if (toolName === 'ask_question') {
         return { state: 'needs_input', detail: 'waiting', lastTool: toolName, summary: '' };
       }
+      if (toolName === 'run_command' && toolArgs?.BypassSandbox === true) {
+        return { state: 'needs_input', detail: 'approval', lastTool: toolName, summary };
+      }
+      if (CODING_TOOLS.has(toolName) && toolArgs?.ArtifactMetadata?.RequestFeedback === true) {
+        return { state: 'needs_input', detail: 'review', lastTool: toolName, summary };
+      }
       if (CODING_TOOLS.has(toolName)) {
         return { state: 'working', detail: 'coding', lastTool: toolName, summary };
       }

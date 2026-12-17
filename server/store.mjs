@@ -10,6 +10,7 @@ export const DEFAULT_CONFIG = {
   scale: 2,
   showBubble: true,
   followCursor: true,
+  petPickerCollapsed: false,
   sleepAfterSec: 180,
   position: { x: -1, y: -1 },
 };
@@ -245,7 +246,7 @@ export function computeEffectiveState(state, config, nowMs = Date.now()) {
       state: effective,
       detail,
       lastTool: entry.lastTool || '',
-      summary: effective === 'working' ? entry.summary || '' : '',
+      summary: effective === 'working' || effective === 'needs_input' ? entry.summary || '' : '',
       updatedAt,
       priority: STATE_PRIORITY[effective] ?? 99,
     });
