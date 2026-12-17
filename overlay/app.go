@@ -34,6 +34,7 @@ type PetConfig struct {
 	ShowBubble         bool     `json:"showBubble"`
 	FollowCursor       bool     `json:"followCursor"`
 	PetPickerCollapsed bool     `json:"petPickerCollapsed"`
+	Language           string   `json:"language"`
 	SleepAfterSec      int      `json:"sleepAfterSec"`
 	Position      Position `json:"position"`
 }
@@ -142,6 +143,7 @@ func defaultConfig() PetConfig {
 		Scale:         2,
 		ShowBubble:    true,
 		FollowCursor:  true,
+		Language:      "auto",
 		SleepAfterSec: 180,
 		Position:      Position{X: -1, Y: -1},
 	}
@@ -449,6 +451,9 @@ func (a *App) readConfig() PetConfig {
 	}
 	if cfg.PetID == "" {
 		cfg.PetID = "pixel-bot"
+	}
+	if cfg.Language == "" {
+		cfg.Language = "auto"
 	}
 	return cfg
 }
@@ -768,6 +773,12 @@ func (a *App) UpdateConfig(patch map[string]interface{}) Snapshot {
 	if v, ok := patch["petPickerCollapsed"].(bool); ok {
 		cfg.PetPickerCollapsed = v
 	}
+	if v, ok := patch["language"].(string); ok {
+		switch v {
+		case "auto", "ko", "en", "ja", "zh":
+			cfg.Language = v
+		}
+	}
 	_ = a.writeConfig(cfg)
 	snap := a.GetSnapshot()
 	runtime.EventsEmit(a.ctx, "pet:update", snap)
@@ -874,12 +885,17 @@ func (a *App) PickPetImage() (map[string]string, error) {
 	previewURL := encodeFileDataURL(selected)
 	detectedType := "single"
 	detectedInfo := "단일 이미지"
+	detectedRows := "0"
+	detectedFrames := "0"
 
 	if img, decErr := decodeImageFile(selected); decErr == nil {
 		rows := detectSpriteGrid(img)
 		if isSpriteSheetGrid(rows) {
 			detectedType = "spritesheet"
-			detectedInfo = fmt.Sprintf("스프라이트 시트 감지 (%d행 · %d프레임)", len(rows), countTotalFrames(rows))
+			totalFrames := countTotalFrames(rows)
+			detectedRows = strconv.Itoa(len(rows))
+			detectedFrames = strconv.Itoa(totalFrames)
+			detectedInfo = fmt.Sprintf("스프라이트 시트 감지 (%d행 · %d프레임)", len(rows), totalFrames)
 			if cropPreview := extractPreviewDataURL(img, rows); cropPreview != "" {
 				previewURL = cropPreview
 			}
@@ -887,11 +903,13 @@ func (a *App) PickPetImage() (map[string]string, error) {
 	}
 
 	return map[string]string{
-		"path":          selected,
-		"suggestedName": suggested,
-		"previewUrl":    previewURL,
-		"detectedType":  detectedType,
-		"detectedInfo":  detectedInfo,
+		"path":           selected,
+		"suggestedName":  suggested,
+		"previewUrl":     previewURL,
+		"detectedType":   detectedType,
+		"detectedInfo":   detectedInfo,
+		"detectedRows":   detectedRows,
+		"detectedFrames": detectedFrames,
 	}, nil
 }
 

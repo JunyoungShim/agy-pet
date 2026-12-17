@@ -1,16 +1,268 @@
-const STATE_LABELS = {
-  needs_input: '확인이 필요해요!',
-  error: '오류가 발생했어요',
-  working: {
-    coding: '코드 작성 중...',
-    terminal: '명령 실행 중...',
-    reading: '파일 탐색 중...',
-    thinking: '생각 중...',
+const I18N = {
+  ko: {
+    'tab.usage': '통계',
+    'tab.settings': '설정',
+    'action.refresh': '새로고침',
+    'action.close': '닫기',
+    'lang.auto': '자동 (Auto)',
+    'settings.petSelect': '펫 선택',
+    'settings.customPet': '커스텀 펫',
+    'settings.addCustomPet': '+ 커스텀 펫 추가',
+    'settings.petNamePlaceholder': '펫 이름 입력',
+    'settings.save': '저장',
+    'settings.cancel': '취소',
+    'settings.display': '표시 설정',
+    'settings.scale': '크기 비율',
+    'settings.showBubble': '말풍선 표시',
+    'settings.alwaysOnTop': '항상 위',
+    'settings.followCursor': '마우스 따라보기',
+    'settings.language': '언어',
+    'pet.rename': '이름 변경',
+    'pet.delete': '삭제',
+    'upload.single': '단일 이미지',
+    'upload.spritesheet': '스프라이트 시트 감지 ({rows}행 · {frames}프레임)',
+    'usage.loading': '활동 통계를 불러오는 중...',
+    'usage.error': '활동 통계를 가져올 수 없습니다.',
+    'usage.todayTitle': '오늘의 활동 ({date})',
+    'usage.turns': '대화 턴',
+    'usage.toolCalls': '툴 실행',
+    'usage.activeMinutes': '활성 시간',
+    'usage.minutesUnit': '{n}분',
+    'usage.sessions': '대화 세션',
+    'usage.weekTitle': '최근 7일 요약',
+    'usage.weekTurns': '턴 {n}',
+    'usage.weekTools': '툴 {n}',
+    'usage.weekErrors': '오류 {n}',
+    'usage.topTools': '오늘 자주 쓴 툴',
+    'usage.noTools': '오늘 실행된 툴 기록이 아직 없습니다.',
+    'usage.toolCount': '{n}회',
+    'usage.futureNote': '※ Antigravity 공식 플러그인 사용량(%) API가 제공되면 남은 할당량 표시를 연동할 예정입니다.',
+    'state.needs_input': '확인이 필요해요!',
+    'state.approval': '승인이 필요해요!',
+    'state.review': '검토가 필요해요!',
+    'state.error': '오류가 발생했어요',
+    'state.success': '완료! 리뷰 대기',
+    'state.idle': '대기 중',
+    'state.sleeping': 'Zzz...',
+    'state.working.coding': '코드 작성 중...',
+    'state.working.terminal': '명령 실행 중...',
+    'state.working.reading': '파일 탐색 중...',
+    'state.working.thinking': '생각 중...',
+    'summary.coding': '{s} 수정 중...',
+    'summary.reading': '{s} 읽는 중...',
+    'summary.terminal': '{s} 실행 중...',
+    'summary.generic': '{s}...',
+    'summary.approval': '{s} 승인 대기...',
+    'summary.review': '{s} 검토 대기...',
+    'summary.input': '{s} 확인 필요!',
   },
-  success: '완료! 리뷰 대기',
-  idle: '대기 중',
-  sleeping: 'Zzz...',
+  en: {
+    'tab.usage': 'Stats',
+    'tab.settings': 'Settings',
+    'action.refresh': 'Refresh',
+    'action.close': 'Close',
+    'lang.auto': 'Auto',
+    'settings.petSelect': 'Pets',
+    'settings.customPet': 'Custom Pet',
+    'settings.addCustomPet': '+ Add Custom Pet',
+    'settings.petNamePlaceholder': 'Enter pet name',
+    'settings.save': 'Save',
+    'settings.cancel': 'Cancel',
+    'settings.display': 'Display',
+    'settings.scale': 'Scale',
+    'settings.showBubble': 'Show Bubble',
+    'settings.alwaysOnTop': 'Always on Top',
+    'settings.followCursor': 'Follow Cursor',
+    'settings.language': 'Language',
+    'pet.rename': 'Rename',
+    'pet.delete': 'Delete',
+    'upload.single': 'Single image',
+    'upload.spritesheet': 'Sprite sheet detected ({rows} rows · {frames} frames)',
+    'usage.loading': 'Loading activity stats...',
+    'usage.error': 'Unable to load activity stats.',
+    'usage.todayTitle': "Today's Activity ({date})",
+    'usage.turns': 'Turns',
+    'usage.toolCalls': 'Tool Calls',
+    'usage.activeMinutes': 'Active Time',
+    'usage.minutesUnit': '{n}m',
+    'usage.sessions': 'Sessions',
+    'usage.weekTitle': 'Last 7 Days',
+    'usage.weekTurns': 'Turns {n}',
+    'usage.weekTools': 'Tools {n}',
+    'usage.weekErrors': 'Errors {n}',
+    'usage.topTools': 'Top Tools Today',
+    'usage.noTools': 'No tool calls recorded today yet.',
+    'usage.toolCount': '{n}',
+    'usage.futureNote': '* Quota percentage (%) will be integrated once an official Antigravity plugin usage API is available.',
+    'state.needs_input': 'Input needed!',
+    'state.approval': 'Approval needed!',
+    'state.review': 'Review needed!',
+    'state.error': 'Error occurred',
+    'state.success': 'Done! Ready for review',
+    'state.idle': 'Idle',
+    'state.sleeping': 'Zzz...',
+    'state.working.coding': 'Writing code...',
+    'state.working.terminal': 'Running command...',
+    'state.working.reading': 'Reading files...',
+    'state.working.thinking': 'Thinking...',
+    'summary.coding': 'Editing {s}...',
+    'summary.reading': 'Reading {s}...',
+    'summary.terminal': 'Running {s}...',
+    'summary.generic': '{s}...',
+    'summary.approval': 'Approve {s}...',
+    'summary.review': 'Review {s}...',
+    'summary.input': 'Check {s}!',
+  },
+  ja: {
+    'tab.usage': '統計',
+    'tab.settings': '設定',
+    'action.refresh': '更新',
+    'action.close': '閉じる',
+    'lang.auto': '自動 (Auto)',
+    'settings.petSelect': 'ペット選択',
+    'settings.customPet': 'カスタムペット',
+    'settings.addCustomPet': '+ カスタムペット追加',
+    'settings.petNamePlaceholder': 'ペット名を入力',
+    'settings.save': '保存',
+    'settings.cancel': 'キャンセル',
+    'settings.display': '表示設定',
+    'settings.scale': 'サイズ倍率',
+    'settings.showBubble': '吹き出しを表示',
+    'settings.alwaysOnTop': '常に最前面',
+    'settings.followCursor': 'カーソル追従',
+    'settings.language': '言語',
+    'pet.rename': '名前を変更',
+    'pet.delete': '削除',
+    'upload.single': '単一画像',
+    'upload.spritesheet': 'スプライトシート検出 ({rows}行 · {frames}フレーム)',
+    'usage.loading': '活動統計を読み込み中...',
+    'usage.error': '活動統計を取得できません。',
+    'usage.todayTitle': '今日の活動 ({date})',
+    'usage.turns': '会話ターン',
+    'usage.toolCalls': 'ツール実行',
+    'usage.activeMinutes': 'アクティブ時間',
+    'usage.minutesUnit': '{n}分',
+    'usage.sessions': 'セッション',
+    'usage.weekTitle': '直近7日間の概要',
+    'usage.weekTurns': 'ターン {n}',
+    'usage.weekTools': 'ツール {n}',
+    'usage.weekErrors': 'エラー {n}',
+    'usage.topTools': '今日よく使ったツール',
+    'usage.noTools': '今日のツール実行記録はまだありません。',
+    'usage.toolCount': '{n}回',
+    'usage.futureNote': '※ Antigravity公式プラグインの使用量(%) APIが提供され次第、残量表示を連携する予定です。',
+    'state.needs_input': '確認が必要です！',
+    'state.approval': '承認が必要です！',
+    'state.review': 'レビューが必要です！',
+    'state.error': 'エラーが発生しました',
+    'state.success': '完了！レビュー待ち',
+    'state.idle': '待機中',
+    'state.sleeping': 'Zzz...',
+    'state.working.coding': 'コード作成中...',
+    'state.working.terminal': 'コマンド実行中...',
+    'state.working.reading': 'ファイル探索中...',
+    'state.working.thinking': '思考中...',
+    'summary.coding': '{s} 編集中...',
+    'summary.reading': '{s} 読み込み中...',
+    'summary.terminal': '{s} 実行中...',
+    'summary.generic': '{s}...',
+    'summary.approval': '{s} 承認待ち...',
+    'summary.review': '{s} レビュー待ち...',
+    'summary.input': '{s} 要確認！',
+  },
+  zh: {
+    'tab.usage': '统计',
+    'tab.settings': '设置',
+    'action.refresh': '刷新',
+    'action.close': '关闭',
+    'lang.auto': '自动 (Auto)',
+    'settings.petSelect': '选择宠物',
+    'settings.customPet': '自定义宠物',
+    'settings.addCustomPet': '+ 添加自定义宠物',
+    'settings.petNamePlaceholder': '输入宠物名称',
+    'settings.save': '保存',
+    'settings.cancel': '取消',
+    'settings.display': '显示设置',
+    'settings.scale': '缩放比例',
+    'settings.showBubble': '显示气泡',
+    'settings.alwaysOnTop': '始终置顶',
+    'settings.followCursor': '跟随鼠标',
+    'settings.language': '语言',
+    'pet.rename': '重命名',
+    'pet.delete': '删除',
+    'upload.single': '单张图片',
+    'upload.spritesheet': '检测到精灵图 ({rows}行 · {frames}帧)',
+    'usage.loading': '正在加载活动统计...',
+    'usage.error': '无法获取活动统计。',
+    'usage.todayTitle': '今日活动 ({date})',
+    'usage.turns': '对话轮次',
+    'usage.toolCalls': '工具调用',
+    'usage.activeMinutes': '活跃时间',
+    'usage.minutesUnit': '{n}分钟',
+    'usage.sessions': '对话会话',
+    'usage.weekTitle': '最近7天摘要',
+    'usage.weekTurns': '轮次 {n}',
+    'usage.weekTools': '工具 {n}',
+    'usage.weekErrors': '错误 {n}',
+    'usage.topTools': '今日常用工具',
+    'usage.noTools': '今天还没有工具调用记录。',
+    'usage.toolCount': '{n}次',
+    'usage.futureNote': '※ 官方提供 Antigravity 插件用量(%) API 后，将联动显示剩余配额。',
+    'state.needs_input': '需要确认！',
+    'state.approval': '需要批准！',
+    'state.review': '需要审阅！',
+    'state.error': '发生错误',
+    'state.success': '完成！等待审阅',
+    'state.idle': '待机中',
+    'state.sleeping': 'Zzz...',
+    'state.working.coding': '正在编写代码...',
+    'state.working.terminal': '正在执行命令...',
+    'state.working.reading': '正在读取文件...',
+    'state.working.thinking': '思考中...',
+    'summary.coding': '正在编辑 {s}...',
+    'summary.reading': '正在读取 {s}...',
+    'summary.terminal': '正在运行 {s}...',
+    'summary.generic': '{s}...',
+    'summary.approval': '等待批准 {s}...',
+    'summary.review': '等待审阅 {s}...',
+    'summary.input': '需要确认 {s}！',
+  },
 };
+
+let currentLang = 'ko';
+
+function resolveLang(cfgLang) {
+  if (cfgLang && cfgLang !== 'auto' && I18N[cfgLang]) {
+    return cfgLang;
+  }
+  const nav = String(navigator.language || 'en').toLowerCase();
+  if (nav.startsWith('ko')) return 'ko';
+  if (nav.startsWith('ja')) return 'ja';
+  if (nav.startsWith('zh')) return 'zh';
+  return 'en';
+}
+
+function t(key, vars = {}) {
+  const dict = I18N[currentLang] || I18N.en;
+  let str = dict[key] ?? I18N.en[key] ?? key;
+  for (const [k, v] of Object.entries(vars)) {
+    str = str.replaceAll(`{${k}}`, String(v ?? ''));
+  }
+  return str;
+}
+
+function applyStaticI18n() {
+  document.documentElement.lang = currentLang;
+  for (const el of document.querySelectorAll('[data-i18n]')) {
+    el.textContent = t(el.dataset.i18n);
+  }
+  for (const el of document.querySelectorAll('[data-i18n-title]')) {
+    el.title = t(el.dataset.i18nTitle);
+  }
+  for (const el of document.querySelectorAll('[data-i18n-placeholder]')) {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  }
+}
 
 let currentSnap = null;
 let frameTimer = null;
@@ -42,28 +294,28 @@ const spriteEl = document.getElementById('sprite');
 function formatBubbleText(eff) {
   const st = eff?.state || 'idle';
   const summary = eff?.summary ? String(eff.summary).trim() : '';
-  let text = '대기 중';
+  let text = t('state.idle');
   if (st === 'working') {
     if (summary) {
-      if (eff?.detail === 'coding') text = `${summary} 수정 중...`;
-      else if (eff?.detail === 'reading') text = `${summary} 읽는 중...`;
-      else if (eff?.detail === 'terminal') text = `${summary} 실행 중...`;
-      else text = `${summary}...`;
+      if (eff?.detail === 'coding') text = t('summary.coding', { s: summary });
+      else if (eff?.detail === 'reading') text = t('summary.reading', { s: summary });
+      else if (eff?.detail === 'terminal') text = t('summary.terminal', { s: summary });
+      else text = t('summary.generic', { s: summary });
     } else {
-      text = STATE_LABELS.working[eff?.detail] || STATE_LABELS.working.thinking;
+      text = t(`state.working.${eff?.detail || 'thinking'}`);
     }
   } else if (st === 'needs_input') {
     if (summary) {
-      if (eff?.detail === 'approval') text = `${summary} 승인 대기...`;
-      else if (eff?.detail === 'review') text = `${summary} 검토 대기...`;
-      else text = `${summary} 확인 필요!`;
+      if (eff?.detail === 'approval') text = t('summary.approval', { s: summary });
+      else if (eff?.detail === 'review') text = t('summary.review', { s: summary });
+      else text = t('summary.input', { s: summary });
     } else {
-      if (eff?.detail === 'approval') text = '승인이 필요해요!';
-      else if (eff?.detail === 'review') text = '검토가 필요해요!';
-      else text = STATE_LABELS.needs_input;
+      if (eff?.detail === 'approval') text = t('state.approval');
+      else if (eff?.detail === 'review') text = t('state.review');
+      else text = t('state.needs_input');
     }
   } else {
-    text = STATE_LABELS[st] || '대기 중';
+    text = t(`state.${st}`);
   }
   if ((eff?.activeCount || 0) > 1) {
     text += ` (${eff.activeCount})`;
@@ -142,6 +394,7 @@ function renderPet(snap) {
   currentSnap = snap;
   const eff = snap.effective || { state: 'idle', detail: '' };
   const cfg = snap.config || { scale: 2, showBubble: true, alwaysOnTop: true };
+  currentLang = resolveLang(cfg.language);
   const pet = snap.activePet;
   const stateName = eff.state || 'idle';
 
@@ -361,6 +614,7 @@ const btnCancelUpload = document.getElementById('btn-cancel-upload');
 const chkBubble = document.getElementById('chk-bubble');
 const chkTopmost = document.getElementById('chk-topmost');
 const chkFollow = document.getElementById('chk-follow');
+const selLanguage = document.getElementById('sel-language');
 
 function switchTab(tab) {
   const isUsage = tab === 'usage';
@@ -376,10 +630,10 @@ function switchTab(tab) {
 }
 
 async function loadUsage() {
-  usageContentEl.innerHTML = '<div class="muted">활동 통계를 불러오는 중...</div>';
+  usageContentEl.innerHTML = `<div class="muted">${escapeHtml(t('usage.loading'))}</div>`;
   const stats = await goApi()?.GetLocalStats();
   if (!stats) {
-    usageContentEl.innerHTML = '<div class="usage-fallback">활동 통계를 가져올 수 없습니다.</div>';
+    usageContentEl.innerHTML = `<div class="usage-fallback">${escapeHtml(t('usage.error'))}</div>`;
     return;
   }
 
@@ -391,55 +645,55 @@ async function loadUsage() {
     topTools.length > 0
       ? topTools
           .map(
-            (t) => `
+            (tItem) => `
           <div class="tool-row">
-            <span>${escapeHtml(t.name)}</span>
-            <span class="tool-count">${t.count}회</span>
+            <span>${escapeHtml(tItem.name)}</span>
+            <span class="tool-count">${escapeHtml(t('usage.toolCount', { n: tItem.count }))}</span>
           </div>`
           )
           .join('')
-      : '<div class="muted">오늘 실행된 툴 기록이 아직 없습니다.</div>';
+      : `<div class="muted">${escapeHtml(t('usage.noTools'))}</div>`;
 
   usageContentEl.innerHTML = `
     <div class="section">
-      <div class="section-title">오늘의 활동 (${escapeHtml(stats.date || '')})</div>
+      <div class="section-title">${escapeHtml(t('usage.todayTitle', { date: stats.date || '' }))}</div>
       <div class="stats-grid">
         <div class="stat-card">
           <span class="stat-value">${today.turns || 0}</span>
-          <span class="stat-label">대화 턴</span>
+          <span class="stat-label">${escapeHtml(t('usage.turns'))}</span>
         </div>
         <div class="stat-card">
           <span class="stat-value">${today.toolCalls || 0}</span>
-          <span class="stat-label">툴 실행</span>
+          <span class="stat-label">${escapeHtml(t('usage.toolCalls'))}</span>
         </div>
         <div class="stat-card">
-          <span class="stat-value">${today.activeMinutes || 0}분</span>
-          <span class="stat-label">활성 시간</span>
+          <span class="stat-value">${escapeHtml(t('usage.minutesUnit', { n: today.activeMinutes || 0 }))}</span>
+          <span class="stat-label">${escapeHtml(t('usage.activeMinutes'))}</span>
         </div>
         <div class="stat-card">
           <span class="stat-value">${today.sessions || 0}</span>
-          <span class="stat-label">대화 세션</span>
+          <span class="stat-label">${escapeHtml(t('usage.sessions'))}</span>
         </div>
       </div>
     </div>
 
     <div class="section">
-      <div class="section-title">최근 7일 요약</div>
+      <div class="section-title">${escapeHtml(t('usage.weekTitle'))}</div>
       <div class="week-summary">
-        <span>턴 ${week.turns || 0}</span>
-        <span>툴 ${week.toolCalls || 0}</span>
-        <span>${week.activeMinutes || 0}분</span>
-        <span>오류 ${week.errors || 0}</span>
+        <span>${escapeHtml(t('usage.weekTurns', { n: week.turns || 0 }))}</span>
+        <span>${escapeHtml(t('usage.weekTools', { n: week.toolCalls || 0 }))}</span>
+        <span>${escapeHtml(t('usage.minutesUnit', { n: week.activeMinutes || 0 }))}</span>
+        <span>${escapeHtml(t('usage.weekErrors', { n: week.errors || 0 }))}</span>
       </div>
     </div>
 
     <div class="section">
-      <div class="section-title">오늘 자주 쓴 툴</div>
+      <div class="section-title">${escapeHtml(t('usage.topTools'))}</div>
       <div class="tool-list">${toolsHtml}</div>
     </div>
 
     <div class="future-note">
-      ※ Antigravity 공식 플러그인 사용량(%) API가 제공되면 남은 할당량 표시를 연동할 예정입니다.
+      ${escapeHtml(t('usage.futureNote'))}
     </div>
   `;
 }
@@ -447,6 +701,8 @@ async function loadUsage() {
 function renderSettings(snap) {
   currentSnap = snap;
   const cfg = snap?.config || {};
+  currentLang = resolveLang(cfg.language);
+  applyStaticI18n();
   const pets = snap?.pets || [];
 
   petGridEl.innerHTML = '';
@@ -482,7 +738,7 @@ function renderSettings(snap) {
     if (p.source === 'custom') {
       const renameBtn = document.createElement('button');
       renameBtn.className = 'pet-rename-btn';
-      renameBtn.title = '이름 변경';
+      renameBtn.title = t('pet.rename');
       renameBtn.textContent = '✎';
       renameBtn.onclick = (e) => {
         e.stopPropagation();
@@ -522,7 +778,7 @@ function renderSettings(snap) {
 
       const delBtn = document.createElement('button');
       delBtn.className = 'pet-del-btn';
-      delBtn.title = '삭제';
+      delBtn.title = t('pet.delete');
       delBtn.textContent = '✕';
       delBtn.onclick = async (e) => {
         e.stopPropagation();
@@ -548,6 +804,9 @@ function renderSettings(snap) {
   chkBubble.checked = Boolean(cfg.showBubble);
   chkTopmost.checked = Boolean(cfg.alwaysOnTop);
   chkFollow.checked = cfg.followCursor !== false;
+  if (selLanguage) {
+    selLanguage.value = cfg.language || 'auto';
+  }
 
   const collapsed = Boolean(cfg.petPickerCollapsed);
   petGridWrap.classList.toggle('collapsed', collapsed);
@@ -646,14 +905,32 @@ function initPanelMode(snap, initialTab) {
     if (next) renderSettings(next);
   });
 
+  if (selLanguage) {
+    selLanguage.addEventListener('change', async () => {
+      const next = await goApi()?.UpdateConfig({ language: selLanguage.value });
+      if (next) {
+        renderSettings(next);
+        if (!tabUsagePane.classList.contains('hidden')) {
+          loadUsage();
+        }
+      }
+    });
+  }
+
   btnPickImage.addEventListener('click', async () => {
     const res = await goApi()?.PickPetImage();
     if (!res || res.cancelled === 'true' || !res.path) return;
     pendingUpload = res;
     uploadPreviewImg.src = res.previewUrl || '';
     uploadNameInput.value = res.suggestedName || 'My Pet';
-    if (res.detectedInfo) {
-      uploadDetectBadge.textContent = res.detectedInfo;
+    if (res.detectedType === 'spritesheet') {
+      uploadDetectBadge.textContent = t('upload.spritesheet', {
+        rows: res.detectedRows || '0',
+        frames: res.detectedFrames || '0',
+      });
+      uploadDetectBadge.classList.remove('hidden');
+    } else if (res.detectedType === 'single') {
+      uploadDetectBadge.textContent = t('upload.single');
       uploadDetectBadge.classList.remove('hidden');
     } else {
       uploadDetectBadge.classList.add('hidden');

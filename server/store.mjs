@@ -11,6 +11,7 @@ export const DEFAULT_CONFIG = {
   showBubble: true,
   followCursor: true,
   petPickerCollapsed: false,
+  language: 'auto',
   sleepAfterSec: 180,
   position: { x: -1, y: -1 },
 };
