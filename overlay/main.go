@@ -42,9 +42,49 @@ func main() {
 	dataDir := flag.String("data-dir", defaultDataDir(), "Plugin data directory")
 	assetsDir := flag.String("assets-dir", defaultAssetsDir(), "Built-in pets directory")
 	parentPID := flag.Int("parent-pid", 0, "Parent MCP server PID to watch; exit when parent exits")
+	mode := flag.String("mode", "pet", "Run mode: pet or panel")
+	tab := flag.String("tab", "usage", "Initial panel tab: usage or settings")
+	anchorX := flag.Int("anchor-x", -1, "Anchor X for panel mode")
+	anchorY := flag.Int("anchor-y", -1, "Anchor Y for panel mode")
 	flag.Parse()
 
-	app := NewApp(*dataDir, *assetsDir, *parentPID)
+	app := NewApp(*dataDir, *assetsDir, *parentPID, *mode, *tab, *anchorX, *anchorY)
+
+	if *mode == "panel" {
+		err := wails.Run(&options.App{
+			Title:            "Agy Pet Panel",
+			Width:            360,
+			Height:           460,
+			MinWidth:         320,
+			MinHeight:        360,
+			DisableResize:    false,
+			Frameless:        true,
+			AlwaysOnTop:      true,
+			BackgroundColour: &options.RGBA{R: 15, G: 23, B: 42, A: 255},
+			AssetServer: &assetserver.Options{
+				Assets: assets,
+			},
+			OnStartup:  app.startup,
+			OnDomReady: app.domReady,
+			OnShutdown: app.shutdown,
+			SingleInstanceLock: &options.SingleInstanceLock{
+				UniqueId: "com.agy-pet.overlay.panel",
+				OnSecondInstanceLaunch: func(secondInstanceData options.SecondInstanceData) {
+					app.bringToFront()
+				},
+			},
+			Bind: []interface{}{
+				app,
+			},
+			Windows: &windows.Options{
+				DisableWindowIcon: true,
+			},
+		})
+		if err != nil {
+			println("Error:", err.Error())
+		}
+		return
+	}
 
 	err := wails.Run(&options.App{
 		Title:             "Agy Pet",

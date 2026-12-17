@@ -5,8 +5,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -75,10 +78,11 @@ type PetManifest struct {
 }
 
 type PetSummary struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Mode   string `json:"mode"`
-	Source string `json:"source"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Mode     string `json:"mode"`
+	Source   string `json:"source"`
+	ThumbURL string `json:"thumbUrl,omitempty"`
 }
 
 type Snapshot struct {
@@ -89,21 +93,38 @@ type Snapshot struct {
 }
 
 type App struct {
-	ctx       context.Context
-	dataDir   string
-	assetsDir string
-	parentPID int
-	mu        sync.Mutex
-	watcher   *fsnotify.Watcher
-	stopCh    chan struct{}
+	ctx          context.Context
+	dataDir      string
+	assetsDir    string
+	parentPID    int
+	mode         string
+	initialTab   string
+	anchorX      int
+	anchorY      int
+	mu           sync.Mutex
+	usageMu      sync.Mutex
+	usageCache   *UsageResult
+	usageCacheAt time.Time
+	watcher      *fsnotify.Watcher
+	stopCh       chan struct{}
 }
 
-func NewApp(dataDir, assetsDir string, parentPID int) *App {
+func NewApp(dataDir, assetsDir string, parentPID int, mode, initialTab string, anchorX, anchorY int) *App {
+	if mode == "" {
+		mode = "pet"
+	}
+	if initialTab == "" {
+		initialTab = "usage"
+	}
 	return &App{
-		dataDir:   dataDir,
-		assetsDir: assetsDir,
-		parentPID: parentPID,
-		stopCh:    make(chan struct{}),
+		dataDir:    dataDir,
+		assetsDir:  assetsDir,
+		parentPID:  parentPID,
+		mode:       mode,
+		initialTab: initialTab,
+		anchorX:    anchorX,
+		anchorY:    anchorY,
+		stopCh:     make(chan struct{}),
 	}
 }
 
@@ -123,6 +144,13 @@ func defaultConfig() PetConfig {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	_ = os.MkdirAll(a.dataDir, 0o755)
+
+	if a.mode == "panel" {
+		a.placePanel()
+		a.startWatcher()
+		return
+	}
+
 	_ = os.WriteFile(filepath.Join(a.dataDir, "overlay.pid"), []byte(strconv.Itoa(os.Getpid())), 0o644)
 
 	cfg := a.readConfig()
@@ -142,6 +170,43 @@ func (a *App) startup(ctx context.Context) {
 	if a.parentPID > 0 {
 		a.startParentWatchdog()
 	}
+}
+
+func (a *App) placePanel() {
+	screens, err := runtime.ScreenGetAll(a.ctx)
+	if err != nil || len(screens) == 0 {
+		return
+	}
+	target := screens[0]
+	for _, s := range screens {
+		if s.IsCurrent || s.IsPrimary {
+			target = s
+			break
+		}
+	}
+	w, h := runtime.WindowGetSize(a.ctx)
+	x := target.Size.Width - w - 32
+	y := target.Size.Height - h - 72
+	if a.anchorX >= 0 && a.anchorY >= 0 {
+		x = a.anchorX - w/2
+		y = a.anchorY - h - 12
+		if y < 24 {
+			y = a.anchorY + 80
+		}
+	}
+	if x < 16 {
+		x = 16
+	}
+	if x+w > target.Size.Width-16 {
+		x = target.Size.Width - w - 16
+	}
+	if y < 16 {
+		y = 16
+	}
+	if y+h > target.Size.Height-48 {
+		y = target.Size.Height - h - 48
+	}
+	runtime.WindowSetPosition(a.ctx, x, y)
 }
 
 func (a *App) startParentWatchdog() {
@@ -165,17 +230,21 @@ func (a *App) startParentWatchdog() {
 }
 
 func (a *App) domReady(ctx context.Context) {
-	applyFloatingWindowStyle("Agy Pet")
+	if a.mode == "pet" {
+		applyFloatingWindowStyle("Agy Pet")
+	}
 }
 
 func (a *App) bringToFront() {
 	if a.ctx == nil {
 		return
 	}
-	cfg := a.readConfig()
-	if !cfg.Visible {
-		cfg.Visible = true
-		_ = a.writeConfig(cfg)
+	if a.mode == "pet" {
+		cfg := a.readConfig()
+		if !cfg.Visible {
+			cfg.Visible = true
+			_ = a.writeConfig(cfg)
+		}
 	}
 	runtime.WindowShow(a.ctx)
 	a.emitSnapshot()
@@ -186,15 +255,17 @@ func (a *App) shutdown(ctx context.Context) {
 	if a.watcher != nil {
 		_ = a.watcher.Close()
 	}
-	if a.ctx != nil {
-		x, y := runtime.WindowGetPosition(a.ctx)
-		if x >= 0 && y >= 0 {
-			cfg := a.readConfig()
-			cfg.Position = Position{X: x, Y: y}
-			_ = a.writeConfig(cfg)
+	if a.mode == "pet" {
+		if a.ctx != nil {
+			x, y := runtime.WindowGetPosition(a.ctx)
+			if x >= 0 && y >= 0 {
+				cfg := a.readConfig()
+				cfg.Position = Position{X: x, Y: y}
+				_ = a.writeConfig(cfg)
+			}
 		}
+		_ = os.Remove(filepath.Join(a.dataDir, "overlay.pid"))
 	}
-	_ = os.Remove(filepath.Join(a.dataDir, "overlay.pid"))
 }
 
 func (a *App) placeBottomRight() {
@@ -275,10 +346,12 @@ func (a *App) emitSnapshot() {
 		return
 	}
 	snap := a.GetSnapshot()
-	runtime.WindowSetAlwaysOnTop(a.ctx, snap.Config.AlwaysOnTop)
-	if !snap.Config.Visible {
-		runtime.Quit(a.ctx)
-		return
+	if a.mode == "pet" {
+		runtime.WindowSetAlwaysOnTop(a.ctx, snap.Config.AlwaysOnTop)
+		if !snap.Config.Visible {
+			runtime.Quit(a.ctx)
+			return
+		}
 	}
 	runtime.EventsEmit(a.ctx, "pet:update", snap)
 }
@@ -519,11 +592,18 @@ func (a *App) GetSnapshot() Snapshot {
 	var summaries []PetSummary
 	var active *PetManifest
 	for _, p := range allPets {
+		thumb := ""
+		if p.Mode == "single" && p.Image != "" {
+			thumb = encodeFileDataURL(filepath.Join(p.Dir, p.Image))
+		} else if spec, ok := p.States["idle"]; ok {
+			thumb = encodeFileDataURL(filepath.Join(p.Dir, spec.Sprite))
+		}
 		summaries = append(summaries, PetSummary{
-			ID:     p.ID,
-			Name:   p.Name,
-			Mode:   p.Mode,
-			Source: p.Source,
+			ID:       p.ID,
+			Name:     p.Name,
+			Mode:     p.Mode,
+			Source:   p.Source,
+			ThumbURL: thumb,
 		})
 		if p.ID == cfg.PetID {
 			active = a.hydratePet(p)
@@ -598,6 +678,152 @@ func (a *App) SavePosition() {
 		cfg := a.readConfig()
 		cfg.Position = Position{X: x, Y: y}
 		_ = a.writeConfig(cfg)
+	}
+}
+
+func (a *App) GetBootMode() map[string]string {
+	return map[string]string{
+		"mode": a.mode,
+		"tab":  a.initialTab,
+	}
+}
+
+func (a *App) ShowNativeMenu() {
+	choice := showNativeContextMenu("Agy Pet")
+	if choice != "usage" && choice != "settings" {
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	x, y := runtime.WindowGetPosition(a.ctx)
+	w, _ := runtime.WindowGetSize(a.ctx)
+	cmd := exec.Command(
+		exe,
+		"--mode", "panel",
+		"--tab", choice,
+		"--data-dir", a.dataDir,
+		"--assets-dir", a.assetsDir,
+		"--anchor-x", strconv.Itoa(x+w/2),
+		"--anchor-y", strconv.Itoa(y),
+	)
+	_ = cmd.Start()
+}
+
+func (a *App) PickPetImage() (map[string]string, error) {
+	if a.ctx == nil {
+		return nil, fmt.Errorf("app not ready")
+	}
+	runtime.WindowSetAlwaysOnTop(a.ctx, false)
+	defer runtime.WindowSetAlwaysOnTop(a.ctx, true)
+
+	selected, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "커스텀 펫 이미지 선택",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "Images (*.png;*.webp;*.gif;*.jpg)", Pattern: "*.png;*.webp;*.gif;*.jpg;*.jpeg"},
+		},
+	})
+	if err != nil || selected == "" {
+		return map[string]string{"cancelled": "true"}, err
+	}
+
+	base := filepath.Base(selected)
+	suggested := strings.TrimSuffix(base, filepath.Ext(base))
+	return map[string]string{
+		"path":          selected,
+		"suggestedName": suggested,
+		"previewUrl":    encodeFileDataURL(selected),
+	}, nil
+}
+
+var petIDSanitizer = regexp.MustCompile(`[^a-z0-9-]+`)
+
+func (a *App) SaveCustomPet(name, srcPath string) (Snapshot, error) {
+	if srcPath == "" {
+		return a.GetSnapshot(), fmt.Errorf("이미지 경로가 비어 있습니다")
+	}
+	cleanName := strings.TrimSpace(name)
+	if cleanName == "" {
+		cleanName = strings.TrimSuffix(filepath.Base(srcPath), filepath.Ext(srcPath))
+	}
+	id := strings.ToLower(cleanName)
+	id = petIDSanitizer.ReplaceAllString(id, "-")
+	id = strings.Trim(id, "-")
+	if id == "" {
+		id = fmt.Sprintf("custom-%d", time.Now().Unix())
+	}
+
+	petDir := filepath.Join(a.dataDir, "pets", id)
+	if err := os.MkdirAll(petDir, 0o755); err != nil {
+		return a.GetSnapshot(), err
+	}
+
+	ext := strings.ToLower(filepath.Ext(srcPath))
+	if ext == "" {
+		ext = ".png"
+	}
+	targetFile := "pet" + ext
+	dstPath := filepath.Join(petDir, targetFile)
+
+	in, err := os.Open(srcPath)
+	if err != nil {
+		return a.GetSnapshot(), err
+	}
+	defer in.Close()
+
+	out, err := os.Create(dstPath)
+	if err != nil {
+		return a.GetSnapshot(), err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return a.GetSnapshot(), err
+	}
+	out.Close()
+
+	manifest := map[string]interface{}{
+		"id":          id,
+		"name":        cleanName,
+		"mode":        "single",
+		"image":       targetFile,
+		"frameWidth":  48,
+		"frameHeight": 48,
+	}
+	raw, _ := json.MarshalIndent(manifest, "", "  ")
+	if err := os.WriteFile(filepath.Join(petDir, "pet.json"), append(raw, '\n'), 0o644); err != nil {
+		return a.GetSnapshot(), err
+	}
+
+	cfg := a.readConfig()
+	cfg.PetID = id
+	_ = a.writeConfig(cfg)
+
+	snap := a.GetSnapshot()
+	runtime.EventsEmit(a.ctx, "pet:update", snap)
+	return snap, nil
+}
+
+func (a *App) DeleteCustomPet(id string) (Snapshot, error) {
+	if id == "" {
+		return a.GetSnapshot(), nil
+	}
+	petDir := filepath.Join(a.dataDir, "pets", id)
+	_ = os.RemoveAll(petDir)
+
+	cfg := a.readConfig()
+	if cfg.PetID == id {
+		cfg.PetID = "pixel-bot"
+		_ = a.writeConfig(cfg)
+	}
+	snap := a.GetSnapshot()
+	runtime.EventsEmit(a.ctx, "pet:update", snap)
+	return snap, nil
+}
+
+func (a *App) ClosePanel() {
+	if a.ctx != nil {
+		runtime.Quit(a.ctx)
 	}
 }
 

@@ -3,23 +3,30 @@
 package main
 
 import (
+	"os/exec"
 	"syscall"
 	"unsafe"
 )
 
 var (
-	user32                  = syscall.NewLazyDLL("user32.dll")
-	dwmapi                  = syscall.NewLazyDLL("dwmapi.dll")
-	kernel32                = syscall.NewLazyDLL("kernel32.dll")
-	procFindWindowW         = user32.NewProc("FindWindowW")
-	procGetWindowLongPtrW   = user32.NewProc("GetWindowLongPtrW")
-	procSetWindowLongPtrW   = user32.NewProc("SetWindowLongPtrW")
-	procSetWindowPos        = user32.NewProc("SetWindowPos")
-	procShowWindow          = user32.NewProc("ShowWindow")
-	procDwmSetWindowAttr    = dwmapi.NewProc("DwmSetWindowAttribute")
-	procOpenProcess         = kernel32.NewProc("OpenProcess")
-	procGetExitCodeProcess  = kernel32.NewProc("GetExitCodeProcess")
-	procCloseHandle         = kernel32.NewProc("CloseHandle")
+	user32                 = syscall.NewLazyDLL("user32.dll")
+	dwmapi                 = syscall.NewLazyDLL("dwmapi.dll")
+	kernel32               = syscall.NewLazyDLL("kernel32.dll")
+	procFindWindowW        = user32.NewProc("FindWindowW")
+	procGetWindowLongPtrW  = user32.NewProc("GetWindowLongPtrW")
+	procSetWindowLongPtrW  = user32.NewProc("SetWindowLongPtrW")
+	procSetWindowPos       = user32.NewProc("SetWindowPos")
+	procShowWindow         = user32.NewProc("ShowWindow")
+	procSetForegroundWin   = user32.NewProc("SetForegroundWindow")
+	procCreatePopupMenu    = user32.NewProc("CreatePopupMenu")
+	procAppendMenuW        = user32.NewProc("AppendMenuW")
+	procTrackPopupMenu     = user32.NewProc("TrackPopupMenu")
+	procDestroyMenu        = user32.NewProc("DestroyMenu")
+	procGetCursorPos       = user32.NewProc("GetCursorPos")
+	procDwmSetWindowAttr   = dwmapi.NewProc("DwmSetWindowAttribute")
+	procOpenProcess        = kernel32.NewProc("OpenProcess")
+	procGetExitCodeProcess = kernel32.NewProc("GetExitCodeProcess")
+	procCloseHandle        = kernel32.NewProc("CloseHandle")
 )
 
 const (
@@ -42,24 +49,16 @@ const (
 
 	processQueryLimitedInfo = uintptr(0x1000)
 	stillActive             = uint32(259)
+
+	mfString     = uintptr(0x00000000)
+	tpmReturnCmd = uintptr(0x0100)
+	tpmRightBtn  = uintptr(0x0002)
+	tpmNoNotify  = uintptr(0x0080)
 )
 
-func isProcessAlive(pid int) bool {
-	if pid <= 0 {
-		return false
-	}
-	handle, _, _ := procOpenProcess.Call(processQueryLimitedInfo, 0, uintptr(pid))
-	if handle == 0 {
-		return false
-	}
-	defer procCloseHandle.Call(handle)
-
-	var exitCode uint32
-	ret, _, _ := procGetExitCodeProcess.Call(handle, uintptr(unsafe.Pointer(&exitCode)))
-	if ret == 0 {
-		return false
-	}
-	return exitCode == stillActive
+type winPoint struct {
+	X int32
+	Y int32
 }
 
 func applyFloatingWindowStyle(title string) {
@@ -93,4 +92,75 @@ func applyFloatingWindowStyle(title string) {
 	)
 
 	procShowWindow.Call(hwnd, swShowNoActivate)
+}
+
+func isProcessAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	handle, _, _ := procOpenProcess.Call(processQueryLimitedInfo, 0, uintptr(pid))
+	if handle == 0 {
+		return false
+	}
+	defer procCloseHandle.Call(handle)
+
+	var exitCode uint32
+	ret, _, _ := procGetExitCodeProcess.Call(handle, uintptr(unsafe.Pointer(&exitCode)))
+	if ret == 0 {
+		return false
+	}
+	return exitCode == stillActive
+}
+
+func showNativeContextMenu(title string) string {
+	titlePtr, err := syscall.UTF16PtrFromString(title)
+	if err != nil {
+		return ""
+	}
+	hwnd, _, _ := procFindWindowW.Call(0, uintptr(unsafe.Pointer(titlePtr)))
+	if hwnd == 0 {
+		return ""
+	}
+
+	hMenu, _, _ := procCreatePopupMenu.Call()
+	if hMenu == 0 {
+		return ""
+	}
+	defer procDestroyMenu.Call(hMenu)
+
+	usageLabel, _ := syscall.UTF16PtrFromString("사용량 확인 (Usage)")
+	settingsLabel, _ := syscall.UTF16PtrFromString("설정 (Settings)")
+
+	procAppendMenuW.Call(hMenu, mfString, 1, uintptr(unsafe.Pointer(usageLabel)))
+	procAppendMenuW.Call(hMenu, mfString, 2, uintptr(unsafe.Pointer(settingsLabel)))
+
+	var pt winPoint
+	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+	procSetForegroundWin.Call(hwnd)
+
+	cmdID, _, _ := procTrackPopupMenu.Call(
+		hMenu,
+		tpmReturnCmd|tpmRightBtn|tpmNoNotify,
+		uintptr(pt.X),
+		uintptr(pt.Y),
+		0,
+		hwnd,
+		0,
+	)
+
+	switch cmdID {
+	case 1:
+		return "usage"
+	case 2:
+		return "settings"
+	default:
+		return ""
+	}
+}
+
+func hideCmdWindow(cmd *exec.Cmd) {
+	if cmd == nil {
+		return
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 }

@@ -17,22 +17,21 @@ let frameTimer = null;
 let frameIndex = 0;
 let lastDrawW = 64;
 let lastDrawH = 64;
+let pendingUpload = null;
 
+function goApi() {
+  return window.go?.main?.App;
+}
+
+// =====================================================================
+// Pet Mode
+// =====================================================================
 const stageEl = document.getElementById('stage');
 const bubbleEl = document.getElementById('bubble');
 const badgeEl = document.getElementById('badge');
 const bubbleTextEl = document.getElementById('bubble-text');
 const petWrapEl = document.getElementById('pet-wrap');
 const spriteEl = document.getElementById('sprite');
-const menuEl = document.getElementById('context-menu');
-const menuPetsEl = document.getElementById('menu-pets');
-const btnBubble = document.getElementById('btn-bubble');
-const btnTopmost = document.getElementById('btn-topmost');
-const btnHide = document.getElementById('btn-hide');
-
-function goApi() {
-  return window.go?.main?.App;
-}
 
 function formatBubbleText(eff) {
   const st = eff?.state || 'idle';
@@ -48,17 +47,13 @@ function formatBubbleText(eff) {
   return text;
 }
 
-function syncWindowBounds(menuOpen = !menuEl.classList.contains('hidden')) {
+function syncPetWindowBounds() {
   const bubbleVisible = !bubbleEl.classList.contains('hidden');
   let w = lastDrawW + 8;
   let h = lastDrawH + 8;
   if (bubbleVisible) {
     w = Math.max(lastDrawW + 16, 176);
     h = lastDrawH + 42;
-  }
-  if (menuOpen) {
-    w = Math.max(w, 196);
-    h = Math.max(h, 224);
   }
   goApi()?.ResizeAnchored(Math.round(w), Math.round(h));
 }
@@ -77,7 +72,6 @@ function renderPet(snap) {
   const pet = snap.activePet;
   const stateName = eff.state || 'idle';
 
-  // Bubble: show only during active/noteworthy states (hide in idle/sleeping)
   if (cfg.showBubble && stateName !== 'idle' && stateName !== 'sleeping') {
     bubbleEl.classList.remove('hidden');
     badgeEl.className = `badge ${stateName}`;
@@ -99,16 +93,15 @@ function renderPet(snap) {
   spriteEl.style.width = `${drawW}px`;
   spriteEl.style.height = `${drawH}px`;
 
-  syncWindowBounds();
-
+  syncPetWindowBounds();
   stopAnimation();
   frameIndex = 0;
 
   if (pet.mode === 'single' || !pet.states) {
     petWrapEl.className = `pet-wrap single state-${stateName}`;
     spriteEl.style.backgroundImage = pet.imageUrl ? `url("${pet.imageUrl}")` : 'none';
-    spriteEl.style.backgroundSize = `${drawW}px ${drawH}px`;
-    spriteEl.style.backgroundPosition = '0 0';
+    spriteEl.style.backgroundSize = 'contain';
+    spriteEl.style.backgroundPosition = 'center';
   } else {
     petWrapEl.className = `pet-wrap spritesheet state-${stateName}`;
     const spec = pet.states[stateName] || pet.states.idle || Object.values(pet.states)[0];
@@ -130,84 +123,240 @@ function renderPet(snap) {
       }, Math.round(1000 / fps));
     }
   }
-
-  renderMenu(snap);
 }
 
-function renderMenu(snap) {
-  const cfg = snap.config || {};
-  const pets = snap.pets || [];
+function initPetMode(snap) {
+  stageEl.classList.remove('hidden');
+  if (snap) renderPet(snap);
 
-  menuPetsEl.innerHTML = '';
-  for (const p of pets) {
-    const btn = document.createElement('button');
-    btn.className = `menu-item ${p.id === cfg.petId ? 'active' : ''}`;
-    btn.textContent = p.source === 'custom' ? `${p.name} (커스텀)` : p.name;
-    btn.onclick = async () => {
-      menuEl.classList.add('hidden');
-      await goApi()?.SelectPet(p.id);
-    };
-    menuPetsEl.appendChild(btn);
+  if (window.runtime?.EventsOn) {
+    window.runtime.EventsOn('pet:update', (s) => renderPet(s));
   }
 
-  document.querySelectorAll('.menu-row button[data-scale]').forEach((b) => {
+  petWrapEl.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    goApi()?.ShowNativeMenu();
+  });
+
+  petWrapEl.addEventListener('mouseup', () => {
+    setTimeout(() => {
+      goApi()?.SavePosition();
+    }, 150);
+  });
+}
+
+// =====================================================================
+// Panel Mode (Usage & Settings)
+// =====================================================================
+const panelRootEl = document.getElementById('panel-root');
+const tabBtnUsage = document.getElementById('tab-btn-usage');
+const tabBtnSettings = document.getElementById('tab-btn-settings');
+const tabUsagePane = document.getElementById('tab-usage');
+const tabSettingsPane = document.getElementById('tab-settings');
+const usageContentEl = document.getElementById('usage-content');
+const petGridEl = document.getElementById('pet-grid');
+const btnRefreshUsage = document.getElementById('btn-refresh-usage');
+const btnClosePanel = document.getElementById('btn-close-panel');
+const btnPickImage = document.getElementById('btn-pick-image');
+const uploadPreviewBox = document.getElementById('upload-preview-box');
+const uploadPreviewImg = document.getElementById('upload-preview-img');
+const uploadNameInput = document.getElementById('upload-name-input');
+const btnSavePet = document.getElementById('btn-save-pet');
+const btnCancelUpload = document.getElementById('btn-cancel-upload');
+const chkBubble = document.getElementById('chk-bubble');
+const chkTopmost = document.getElementById('chk-topmost');
+
+function switchTab(tab) {
+  const isUsage = tab === 'usage';
+  tabBtnUsage.classList.toggle('active', isUsage);
+  tabBtnSettings.classList.toggle('active', !isUsage);
+  tabUsagePane.classList.toggle('hidden', !isUsage);
+  tabSettingsPane.classList.toggle('hidden', isUsage);
+  btnRefreshUsage.classList.toggle('hidden', !isUsage);
+
+  if (isUsage) {
+    loadUsage(false);
+  }
+}
+
+function buildRingSvg(percent) {
+  const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+  const r = 8;
+  const c = 2 * Math.PI * r;
+  const offset = c * (1 - clamped / 100);
+  const stroke = clamped <= 20 ? '#f87171' : clamped <= 50 ? '#fbbf24' : '#4ade80';
+  return `
+    <svg class="ring-svg" viewBox="0 0 22 22">
+      <circle class="ring-bg" cx="11" cy="11" r="${r}"></circle>
+      <circle class="ring-fg" cx="11" cy="11" r="${r}"
+        style="stroke:${stroke};stroke-dasharray:${c};stroke-dashoffset:${offset}"></circle>
+    </svg>
+  `;
+}
+
+async function loadUsage(force) {
+  usageContentEl.innerHTML = '<div class="muted">사용량을 조회하는 중...</div>';
+  const res = await goApi()?.GetUsage(Boolean(force));
+  if (!res) {
+    usageContentEl.innerHTML = '<div class="usage-fallback">사용량 정보를 가져올 수 없습니다.</div>';
+    return;
+  }
+
+  if (!res.available) {
+    usageContentEl.innerHTML = `<div class="usage-fallback">${escapeHtml(res.message || 'agy CLI를 찾을 수 없습니다.')}</div>`;
+    return;
+  }
+
+  if (res.groups && res.groups.length > 0) {
+    usageContentEl.innerHTML = res.groups
+      .map(
+        (g) => `
+        <div class="usage-group">
+          <div class="usage-group-title">${escapeHtml(g.name)}</div>
+          ${(g.limits || [])
+            .map(
+              (l) => `
+            <div class="usage-row">
+              <div class="usage-meta">
+                <span class="usage-label">${escapeHtml(l.label)}</span>
+                ${l.resetText ? `<span class="usage-reset">${escapeHtml(l.resetText)}</span>` : ''}
+              </div>
+              <div class="usage-right">
+                <span class="usage-pct">${Math.round(l.remainingPercent)}% left</span>
+                ${buildRingSvg(l.remainingPercent)}
+              </div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `
+      )
+      .join('');
+    return;
+  }
+
+  usageContentEl.innerHTML = `<pre class="raw-pre">${escapeHtml(res.rawText || '표시할 사용량 데이터가 없습니다.')}</pre>`;
+}
+
+function renderSettings(snap) {
+  currentSnap = snap;
+  const cfg = snap?.config || {};
+  const pets = snap?.pets || [];
+
+  petGridEl.innerHTML = '';
+  for (const p of pets) {
+    const card = document.createElement('div');
+    card.className = `pet-card ${p.id === cfg.petId ? 'active' : ''}`;
+    card.onclick = async () => {
+      const next = await goApi()?.SelectPet(p.id);
+      if (next) renderSettings(next);
+    };
+
+    const img = document.createElement('img');
+    img.className = 'pet-thumb';
+    img.src = p.thumbUrl || '';
+    img.alt = p.name;
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'pet-card-name';
+    nameSpan.textContent = p.name;
+
+    card.appendChild(img);
+    card.appendChild(nameSpan);
+
+    if (p.source === 'custom') {
+      const delBtn = document.createElement('button');
+      delBtn.className = 'pet-del-btn';
+      delBtn.title = '삭제';
+      delBtn.textContent = '✕';
+      delBtn.onclick = async (e) => {
+        e.stopPropagation();
+        const next = await goApi()?.DeleteCustomPet(p.id);
+        if (next) renderSettings(next);
+      };
+      card.appendChild(delBtn);
+    }
+
+    petGridEl.appendChild(card);
+  }
+
+  document.querySelectorAll('.seg-btn[data-scale]').forEach((b) => {
     b.classList.toggle('active', Number(b.dataset.scale) === Number(cfg.scale));
   });
-
-  btnBubble.classList.toggle('active', Boolean(cfg.showBubble));
-  btnTopmost.classList.toggle('active', Boolean(cfg.alwaysOnTop));
+  chkBubble.checked = Boolean(cfg.showBubble);
+  chkTopmost.checked = Boolean(cfg.alwaysOnTop);
 }
 
-// Context menu interactions (only directly on pet)
-petWrapEl.addEventListener('contextmenu', (e) => {
-  e.preventDefault();
-  menuEl.classList.toggle('hidden');
-  syncWindowBounds();
-});
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
-document.addEventListener('click', (e) => {
-  if (!menuEl.contains(e.target) && !menuEl.classList.contains('hidden')) {
-    menuEl.classList.add('hidden');
-    syncWindowBounds(false);
+function initPanelMode(snap, initialTab) {
+  panelRootEl.classList.remove('hidden');
+  renderSettings(snap);
+  switchTab(initialTab || 'usage');
+
+  if (window.runtime?.EventsOn) {
+    window.runtime.EventsOn('pet:update', (s) => renderSettings(s));
   }
-});
 
-// Save window position after drag
-petWrapEl.addEventListener('mouseup', () => {
-  setTimeout(() => {
-    goApi()?.SavePosition();
-  }, 150);
-});
+  tabBtnUsage.addEventListener('click', () => switchTab('usage'));
+  tabBtnSettings.addEventListener('click', () => switchTab('settings'));
+  btnRefreshUsage.addEventListener('click', () => loadUsage(true));
+  btnClosePanel.addEventListener('click', () => goApi()?.ClosePanel());
 
-document.querySelectorAll('.menu-row button[data-scale]').forEach((btn) => {
-  btn.addEventListener('click', async () => {
-    menuEl.classList.add('hidden');
-    syncWindowBounds(false);
-    await goApi()?.UpdateConfig({ scale: Number(btn.dataset.scale) });
+  document.querySelectorAll('.seg-btn[data-scale]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const next = await goApi()?.UpdateConfig({ scale: Number(btn.dataset.scale) });
+      if (next) renderSettings(next);
+    });
   });
-});
 
-btnBubble.addEventListener('click', async () => {
-  menuEl.classList.add('hidden');
-  syncWindowBounds(false);
-  await goApi()?.UpdateConfig({ showBubble: !currentSnap?.config?.showBubble });
-});
+  chkBubble.addEventListener('change', async () => {
+    const next = await goApi()?.UpdateConfig({ showBubble: chkBubble.checked });
+    if (next) renderSettings(next);
+  });
 
-btnTopmost.addEventListener('click', async () => {
-  menuEl.classList.add('hidden');
-  syncWindowBounds(false);
-  await goApi()?.UpdateConfig({ alwaysOnTop: !currentSnap?.config?.alwaysOnTop });
-});
+  chkTopmost.addEventListener('change', async () => {
+    const next = await goApi()?.UpdateConfig({ alwaysOnTop: chkTopmost.checked });
+    if (next) renderSettings(next);
+  });
 
-btnHide.addEventListener('click', async () => {
-  menuEl.classList.add('hidden');
-  await goApi()?.Hide();
-});
+  btnPickImage.addEventListener('click', async () => {
+    const res = await goApi()?.PickPetImage();
+    if (!res || res.cancelled === 'true' || !res.path) return;
+    pendingUpload = res;
+    uploadPreviewImg.src = res.previewUrl || '';
+    uploadNameInput.value = res.suggestedName || 'My Pet';
+    uploadPreviewBox.classList.remove('hidden');
+  });
+
+  btnCancelUpload.addEventListener('click', () => {
+    pendingUpload = null;
+    uploadPreviewBox.classList.add('hidden');
+  });
+
+  btnSavePet.addEventListener('click', async () => {
+    if (!pendingUpload?.path) return;
+    const name = uploadNameInput.value.trim() || pendingUpload.suggestedName;
+    const next = await goApi()?.SaveCustomPet(name, pendingUpload.path);
+    pendingUpload = null;
+    uploadPreviewBox.classList.add('hidden');
+    if (next) renderSettings(next);
+  });
+}
 
 window.addEventListener('DOMContentLoaded', async () => {
-  if (window.runtime?.EventsOn) {
-    window.runtime.EventsOn('pet:update', (snap) => renderPet(snap));
-  }
+  const boot = (await goApi()?.GetBootMode()) || { mode: 'pet', tab: 'usage' };
   const snap = await goApi()?.GetSnapshot();
-  if (snap) renderPet(snap);
+  if (boot.mode === 'panel') {
+    initPanelMode(snap, boot.tab);
+  } else {
+    initPetMode(snap);
+  }
 });

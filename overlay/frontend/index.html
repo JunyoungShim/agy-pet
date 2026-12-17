@@ -7,10 +7,11 @@
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <div id="stage" class="stage">
+  <!-- Pet Floating Mode -->
+  <div id="stage" class="stage hidden">
     <div id="bubble" class="bubble hidden">
       <span id="badge" class="badge"></span>
-      <span id="bubble-text" class="bubble-text">대기 중</span>
+      <span id="bubble-text" class="bubble-text"></span>
     </div>
 
     <div id="pet-wrap" class="pet-wrap state-idle" style="--wails-draggable: drag">
@@ -18,21 +19,70 @@
     </div>
   </div>
 
-  <div id="context-menu" class="context-menu hidden" style="--wails-draggable: no-drag">
-    <div class="menu-section-title">펫 선택</div>
-    <div id="menu-pets" class="menu-group"></div>
-    <div class="menu-sep"></div>
-    <div class="menu-section-title">크기</div>
-    <div class="menu-row">
-      <button data-scale="1">1x</button>
-      <button data-scale="2">2x</button>
-      <button data-scale="3">3x</button>
-    </div>
-    <div class="menu-sep"></div>
-    <button id="btn-bubble" class="menu-item">말풍선 표시</button>
-    <button id="btn-topmost" class="menu-item">항상 위</button>
-    <div class="menu-sep"></div>
-    <button id="btn-hide" class="menu-item danger">숨기기</button>
+  <!-- On-Demand Panel Mode (Usage & Settings) -->
+  <div id="panel-root" class="panel-root hidden">
+    <header class="panel-header" style="--wails-draggable: drag">
+      <div class="panel-tabs" style="--wails-draggable: no-drag">
+        <button id="tab-btn-usage" class="tab-btn" data-tab="usage">사용량</button>
+        <button id="tab-btn-settings" class="tab-btn" data-tab="settings">설정</button>
+      </div>
+      <div class="panel-actions" style="--wails-draggable: no-drag">
+        <button id="btn-refresh-usage" class="icon-btn" title="새로고침">↻</button>
+        <button id="btn-close-panel" class="icon-btn" title="닫기">✕</button>
+      </div>
+    </header>
+
+    <main class="panel-body">
+      <!-- Usage Tab -->
+      <section id="tab-usage" class="tab-pane hidden">
+        <div id="usage-content" class="usage-content">
+          <div class="muted">사용량 정보를 불러오는 중...</div>
+        </div>
+      </section>
+
+      <!-- Settings Tab -->
+      <section id="tab-settings" class="tab-pane hidden">
+        <div class="section">
+          <div class="section-title">펫 선택</div>
+          <div id="pet-grid" class="pet-grid"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">커스텀 펫 업로드</div>
+          <button id="btn-pick-image" class="upload-btn">+ 이미지 업로드 (.png, .webp, .gif)</button>
+          <div id="upload-preview-box" class="upload-preview-box hidden">
+            <img id="upload-preview-img" class="upload-preview-img" alt="preview" />
+            <div class="upload-form">
+              <input id="upload-name-input" type="text" class="text-input" placeholder="펫 이름 입력" />
+              <div class="upload-actions">
+                <button id="btn-save-pet" class="primary-btn">저장</button>
+                <button id="btn-cancel-upload" class="ghost-btn">취소</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">표시 설정</div>
+          <div class="setting-row">
+            <span>크기</span>
+            <div class="seg-group">
+              <button class="seg-btn" data-scale="1">1x</button>
+              <button class="seg-btn" data-scale="2">2x</button>
+              <button class="seg-btn" data-scale="3">3x</button>
+            </div>
+          </div>
+          <label class="setting-row toggle-row">
+            <span>말풍선 표시 (작업 시)</span>
+            <input id="chk-bubble" type="checkbox" />
+          </label>
+          <label class="setting-row toggle-row">
+            <span>항상 위 (Always on Top)</span>
+            <input id="chk-topmost" type="checkbox" />
+          </label>
+        </div>
+      </section>
+    </main>
   </div>
 
   <script src="./app.js"></script>

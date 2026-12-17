@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"os/exec"
 	"syscall"
 )
 
@@ -17,4 +18,12 @@ func isProcessAlive(pid int) bool {
 	}
 	err := syscall.Kill(pid, 0)
 	return err == nil || errors.Is(err, syscall.EPERM)
+}
+
+func showNativeContextMenu(title string) string {
+	return "settings"
+}
+
+func hideCmdWindow(cmd *exec.Cmd) {
+	// No-op on macOS / Linux
 }
