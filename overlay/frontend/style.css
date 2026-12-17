@@ -120,6 +120,16 @@ button:focus-visible {
   75% { transform: translateX(3px); }
 }
 
+.pet-wrap.dragging .sprite {
+  transform-origin: top center;
+  animation: agy-dangle 0.55s ease-in-out infinite !important;
+}
+
+@keyframes agy-dangle {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+
 /* --- On-Demand Panel Mode (Antigravity Neutral Dark) --- */
 .panel-root {
   width: 100%;

@@ -31,3 +31,7 @@ func hideCmdWindow(cmd *exec.Cmd) {
 func getCursorPos() (int, int, bool) {
 	return 0, 0, false
 }
+
+func isLeftMouseDown() bool {
+	return false
+}

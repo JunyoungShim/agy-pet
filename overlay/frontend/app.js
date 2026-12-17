@@ -22,6 +22,7 @@ let pendingUpload = null;
 let downPos = null;
 let isLookingAtCursor = false;
 let isDraggingScale = false;
+let isDraggingPet = false;
 
 function goApi() {
   return window.go?.main?.App;
@@ -148,6 +149,7 @@ function renderPet(snap) {
   spriteEl.classList.toggle('smooth', fw > 32);
 
   syncPetWindowBounds();
+  if (isDraggingPet) return;
   stopAnimation();
   stopAmbient();
   isLookingAtCursor = false;
@@ -170,7 +172,7 @@ function renderPet(snap) {
 }
 
 function applyCursorLook(ev) {
-  if (!currentSnap?.activePet) return;
+  if (!currentSnap?.activePet || isDraggingPet) return;
   const stateName = currentSnap.effective?.state || 'idle';
   const enabled = currentSnap.config?.followCursor !== false;
   const pet = currentSnap.activePet;
@@ -225,6 +227,35 @@ function applyCursorLook(ev) {
   }
 }
 
+function applyPetDrag(ev) {
+  if (!currentSnap?.activePet) return;
+  const pet = currentSnap.activePet;
+  if (ev?.dragging) {
+    if (isDraggingPet) return;
+    isDraggingPet = true;
+    isLookingAtCursor = false;
+    stopAmbient();
+    spriteEl.style.transform = '';
+    petWrapEl.classList.add('dragging');
+
+    if (pet.mode === 'spritesheet' && pet.states) {
+      const dragSpec =
+        pet.states.needs_input ||
+        pet.states.success ||
+        pet.states.working ||
+        pet.states.idle;
+      if (dragSpec) {
+        playSpriteSheetSpec(dragSpec, lastDrawW, lastDrawH);
+      }
+    }
+  } else {
+    if (!isDraggingPet) return;
+    isDraggingPet = false;
+    petWrapEl.classList.remove('dragging');
+    renderPet(currentSnap);
+  }
+}
+
 function initPetMode(snap) {
   stageEl.classList.remove('hidden');
   if (snap) renderPet(snap);
@@ -232,6 +263,7 @@ function initPetMode(snap) {
   if (window.runtime?.EventsOn) {
     window.runtime.EventsOn('pet:update', (s) => renderPet(s));
     window.runtime.EventsOn('pet:look', (ev) => applyCursorLook(ev));
+    window.runtime.EventsOn('pet:drag', (ev) => applyPetDrag(ev));
   }
 
   petWrapEl.addEventListener('contextmenu', (e) => {

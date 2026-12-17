@@ -24,6 +24,7 @@ var (
 	procTrackPopupMenu     = user32.NewProc("TrackPopupMenu")
 	procDestroyMenu        = user32.NewProc("DestroyMenu")
 	procGetCursorPos       = user32.NewProc("GetCursorPos")
+	procGetAsyncKeyState   = user32.NewProc("GetAsyncKeyState")
 	procCreateWindowExW    = user32.NewProc("CreateWindowExW")
 	procDestroyWindow      = user32.NewProc("DestroyWindow")
 	procPostMessageW       = user32.NewProc("PostMessageW")
@@ -191,4 +192,9 @@ func getCursorPos() (int, int, bool) {
 		return 0, 0, false
 	}
 	return int(pt.X), int(pt.Y), true
+}
+
+func isLeftMouseDown() bool {
+	ret, _, _ := procGetAsyncKeyState.Call(uintptr(0x01)) // VK_LBUTTON
+	return (ret & 0x8000) != 0
 }

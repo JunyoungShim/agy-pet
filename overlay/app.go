@@ -191,11 +191,34 @@ func (a *App) startCursorTracker() {
 		lastMoveAt := time.Time{}
 		looking := false
 
+		lastWinX, lastWinY := runtime.WindowGetPosition(a.ctx)
+		lastWinMoveAt := time.Time{}
+		dragging := false
+
 		for {
 			select {
 			case <-a.stopCh:
 				return
 			case <-ticker.C:
+				wx, wy := runtime.WindowGetPosition(a.ctx)
+				if wx != lastWinX || wy != lastWinY {
+					lastWinX, lastWinY = wx, wy
+					lastWinMoveAt = time.Now()
+					if !dragging && isLeftMouseDown() {
+						dragging = true
+						looking = false
+						runtime.EventsEmit(a.ctx, "pet:drag", map[string]interface{}{"dragging": true})
+					}
+				} else if dragging && !isLeftMouseDown() && time.Since(lastWinMoveAt) > 150*time.Millisecond {
+					dragging = false
+					runtime.EventsEmit(a.ctx, "pet:drag", map[string]interface{}{"dragging": false})
+					a.SavePosition()
+				}
+
+				if dragging {
+					continue
+				}
+
 				a.mu.Lock()
 				enabled := a.followCursor
 				a.mu.Unlock()
@@ -217,7 +240,6 @@ func (a *App) startCursorTracker() {
 					lastMoveAt = time.Now()
 					looking = true
 
-					wx, wy := runtime.WindowGetPosition(a.ctx)
 					ww, wh := runtime.WindowGetSize(a.ctx)
 					dx := cx - (wx + ww/2)
 					dy := cy - (wy + wh/2)
