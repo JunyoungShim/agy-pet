@@ -158,7 +158,13 @@ func (a *App) startup(ctx context.Context) {
 	}
 	runtime.WindowSetAlwaysOnTop(ctx, cfg.AlwaysOnTop)
 	if cfg.Position.X >= 0 && cfg.Position.Y >= 0 {
-		runtime.WindowSetPosition(ctx, cfg.Position.X, cfg.Position.Y)
+		w, h := runtime.WindowGetSize(ctx)
+		cx, cy := a.clampToScreen(cfg.Position.X, cfg.Position.Y, w, h)
+		if cx != cfg.Position.X || cy != cfg.Position.Y {
+			cfg.Position = Position{X: cx, Y: cy}
+			_ = a.writeConfig(cfg)
+		}
+		runtime.WindowSetPosition(ctx, cx, cy)
 	} else {
 		a.placeBottomRight()
 	}
@@ -168,6 +174,48 @@ func (a *App) startup(ctx context.Context) {
 	if a.parentPID > 0 {
 		a.startParentWatchdog()
 	}
+}
+
+func (a *App) clampToScreen(x, y, w, h int) (int, int) {
+	if a.ctx == nil {
+		return x, y
+	}
+	screens, err := runtime.ScreenGetAll(a.ctx)
+	if err != nil || len(screens) == 0 {
+		if x < 0 {
+			x = 0
+		}
+		if y < 0 {
+			y = 0
+		}
+		return x, y
+	}
+	target := screens[0]
+	for _, s := range screens {
+		if s.IsCurrent || s.IsPrimary {
+			target = s
+			break
+		}
+	}
+	maxX := target.Size.Width - w - 8
+	maxY := target.Size.Height - h - 56
+	if maxX < 8 {
+		maxX = 8
+	}
+	if maxY < 8 {
+		maxY = 8
+	}
+	if x < 8 {
+		x = 8
+	} else if x > maxX {
+		x = maxX
+	}
+	if y < 8 {
+		y = 8
+	} else if y > maxY {
+		y = maxY
+	}
+	return x, y
 }
 
 func (a *App) placePanel() {
@@ -643,7 +691,9 @@ func (a *App) UpdateConfig(patch map[string]interface{}) Snapshot {
 	}
 	if v, ok := patch["alwaysOnTop"].(bool); ok {
 		cfg.AlwaysOnTop = v
-		runtime.WindowSetAlwaysOnTop(a.ctx, v)
+		if a.mode == "pet" {
+			runtime.WindowSetAlwaysOnTop(a.ctx, v)
+		}
 	}
 	_ = a.writeConfig(cfg)
 	snap := a.GetSnapshot()
@@ -662,12 +712,7 @@ func (a *App) ResizeAnchored(newW, newH int) {
 	x, y := runtime.WindowGetPosition(a.ctx)
 	newX := x + (oldW-newW)/2
 	newY := y + (oldH - newH)
-	if newX < 0 {
-		newX = 0
-	}
-	if newY < 0 {
-		newY = 0
-	}
+	newX, newY = a.clampToScreen(newX, newY, newW, newH)
 	runtime.WindowSetSize(a.ctx, newW, newH)
 	runtime.WindowSetPosition(a.ctx, newX, newY)
 }
@@ -677,11 +722,14 @@ func (a *App) SavePosition() {
 		return
 	}
 	x, y := runtime.WindowGetPosition(a.ctx)
-	if x >= 0 && y >= 0 {
-		cfg := a.readConfig()
-		cfg.Position = Position{X: x, Y: y}
-		_ = a.writeConfig(cfg)
+	w, h := runtime.WindowGetSize(a.ctx)
+	cx, cy := a.clampToScreen(x, y, w, h)
+	if cx != x || cy != y {
+		runtime.WindowSetPosition(a.ctx, cx, cy)
 	}
+	cfg := a.readConfig()
+	cfg.Position = Position{X: cx, Y: cy}
+	_ = a.writeConfig(cfg)
 }
 
 func (a *App) GetBootMode() map[string]string {
