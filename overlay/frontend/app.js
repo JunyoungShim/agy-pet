@@ -21,6 +21,7 @@ let lastDrawH = 64;
 let pendingUpload = null;
 let downPos = null;
 let isLookingAtCursor = false;
+let isDraggingScale = false;
 
 function goApi() {
   return window.go?.main?.App;
@@ -482,9 +483,11 @@ function renderSettings(snap) {
     activePetPill.textContent = activePet ? activePet.name : cfg.petId || '';
   }
 
-  const pct = Math.round((Number(cfg.scale) || 2) * 100);
-  scaleSlider.value = String(pct);
-  updateSliderVisual(pct);
+  if (!isDraggingScale) {
+    const pct = Math.round((Number(cfg.scale) || 2) * 100);
+    scaleSlider.value = String(pct);
+    updateSliderVisual(pct);
+  }
   chkBubble.checked = Boolean(cfg.showBubble);
   chkTopmost.checked = Boolean(cfg.alwaysOnTop);
   chkFollow.checked = cfg.followCursor !== false;
@@ -510,7 +513,9 @@ function initPanelMode(snap, initialTab) {
   switchTab(initialTab || 'usage');
 
   if (window.runtime?.EventsOn) {
-    window.runtime.EventsOn('pet:update', (s) => renderSettings(s));
+    window.runtime.EventsOn('pet:update', (s) => {
+      if (!isDraggingScale) renderSettings(s);
+    });
   }
 
   tabBtnUsage.addEventListener('click', () => switchTab('usage'));
@@ -526,28 +531,42 @@ function initPanelMode(snap, initialTab) {
   let scaleThrottle = null;
   let lastScaleSent = 0;
 
+  scaleSlider.addEventListener('pointerdown', () => {
+    isDraggingScale = true;
+  });
+  scaleSlider.addEventListener('mousedown', () => {
+    isDraggingScale = true;
+  });
+  window.addEventListener('pointerup', () => {
+    isDraggingScale = false;
+  });
+  window.addEventListener('mouseup', () => {
+    isDraggingScale = false;
+  });
+
   scaleSlider.addEventListener('input', () => {
+    isDraggingScale = true;
     const pct = Number(scaleSlider.value);
     updateSliderVisual(pct);
     const ratio = pct / 100;
     const now = Date.now();
-    if (now - lastScaleSent >= 60) {
+    if (now - lastScaleSent >= 80) {
       lastScaleSent = now;
-      goApi()?.UpdateConfig({ scale: ratio });
+      goApi()?.SetScale(ratio);
     } else {
       clearTimeout(scaleThrottle);
       scaleThrottle = setTimeout(() => {
         lastScaleSent = Date.now();
-        goApi()?.UpdateConfig({ scale: Number(scaleSlider.value) / 100 });
-      }, 60);
+        goApi()?.SetScale(Number(scaleSlider.value) / 100);
+      }, 80);
     }
   });
 
-  scaleSlider.addEventListener('change', async () => {
+  scaleSlider.addEventListener('change', () => {
     clearTimeout(scaleThrottle);
+    isDraggingScale = false;
     const ratio = Number(scaleSlider.value) / 100;
-    const next = await goApi()?.UpdateConfig({ scale: ratio });
-    if (next) renderSettings(next);
+    goApi()?.SetScale(ratio);
   });
 
   chkBubble.addEventListener('change', async () => {

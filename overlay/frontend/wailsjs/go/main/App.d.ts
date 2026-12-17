@@ -28,6 +28,8 @@ export function SavePosition():Promise<void>;
 
 export function SelectPet(arg1:string):Promise<main.Snapshot>;
 
+export function SetScale(arg1:number):Promise<void>;
+
 export function ShowNativeMenu():Promise<void>;
 
 export function UpdateConfig(arg1:{[key: string]: any}):Promise<main.Snapshot>;

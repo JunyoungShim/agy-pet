@@ -54,6 +54,10 @@ export function SelectPet(arg1) {
   return window['go']['main']['App']['SelectPet'](arg1);
 }
 
+export function SetScale(arg1) {
+  return window['go']['main']['App']['SetScale'](arg1);
+}
+
 export function ShowNativeMenu() {
   return window['go']['main']['App']['ShowNativeMenu']();
 }

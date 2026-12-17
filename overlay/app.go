@@ -453,11 +453,22 @@ func (a *App) writeConfig(cfg PetConfig) error {
 	if err != nil {
 		return err
 	}
+	target := filepath.Join(a.dataDir, "config.json")
 	tmp := filepath.Join(a.dataDir, fmt.Sprintf("config.json.%d.tmp", time.Now().UnixNano()))
 	if err := os.WriteFile(tmp, append(data, '\n'), 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, filepath.Join(a.dataDir, "config.json"))
+	var lastErr error
+	for attempt := 0; attempt < 5; attempt++ {
+		if err := os.Rename(tmp, target); err == nil {
+			return nil
+		} else {
+			lastErr = err
+			time.Sleep(15 * time.Millisecond)
+		}
+	}
+	_ = os.Remove(tmp)
+	return lastErr
 }
 
 func (a *App) readState() StateFile {
@@ -703,6 +714,17 @@ func (a *App) SelectPet(id string) Snapshot {
 	snap := a.GetSnapshot()
 	runtime.EventsEmit(a.ctx, "pet:update", snap)
 	return snap
+}
+
+func (a *App) SetScale(v float64) {
+	if v < 0.5 {
+		v = 0.5
+	} else if v > 3.0 {
+		v = 3.0
+	}
+	cfg := a.readConfig()
+	cfg.Scale = float64(int(v*100+0.5)) / 100
+	_ = a.writeConfig(cfg)
 }
 
 func (a *App) UpdateConfig(patch map[string]interface{}) Snapshot {
