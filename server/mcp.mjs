@@ -42,7 +42,27 @@ ensureDir(DATA_DIR);
 
 let ownsOverlay = false;
 
+function writeMcpPid() {
+  try {
+    fs.writeFileSync(path.join(DATA_DIR, 'mcp.pid'), String(process.pid), 'utf8');
+  } catch {
+    // ignore
+  }
+}
+
+function removeMcpPid() {
+  const pidFile = path.join(DATA_DIR, 'mcp.pid');
+  try {
+    if (fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').trim() === String(process.pid)) {
+      fs.unlinkSync(pidFile);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function shutdownOverlay() {
+  removeMcpPid();
   if (ownsOverlay) {
     ownsOverlay = false;
     stopOverlay(DATA_DIR);
@@ -241,6 +261,7 @@ function handleMessage(msg) {
       // Tie overlay lifecycle to plugin enablement (MCP server start/stop)
       const cfg = readConfig(DATA_DIR);
       if (cfg.autoLaunch !== false && process.env.AGY_PET_NO_AUTOLAUNCH !== '1') {
+        writeMcpPid();
         writeConfig(DATA_DIR, { visible: true });
         launchOverlay(PLUGIN_ROOT, DATA_DIR, { parentPid: process.pid });
         ownsOverlay = true;
