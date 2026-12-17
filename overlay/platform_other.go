@@ -27,3 +27,7 @@ func showNativeContextMenu(title string) string {
 func hideCmdWindow(cmd *exec.Cmd) {
 	// No-op on macOS / Linux
 }
+
+func getCursorPos() (int, int, bool) {
+	return 0, 0, false
+}

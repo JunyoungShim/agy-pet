@@ -9,6 +9,7 @@ export const DEFAULT_CONFIG = {
   alwaysOnTop: true,
   scale: 2,
   showBubble: true,
+  followCursor: true,
   sleepAfterSec: 180,
   position: { x: -1, y: -1 },
 };

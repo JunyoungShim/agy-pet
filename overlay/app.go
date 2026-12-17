@@ -32,6 +32,7 @@ type PetConfig struct {
 	AlwaysOnTop   bool     `json:"alwaysOnTop"`
 	Scale         int      `json:"scale"`
 	ShowBubble    bool     `json:"showBubble"`
+	FollowCursor  bool     `json:"followCursor"`
 	SleepAfterSec int      `json:"sleepAfterSec"`
 	Position      Position `json:"position"`
 }
@@ -101,11 +102,12 @@ type App struct {
 	parentPID    int
 	mode         string
 	initialTab   string
-	anchorX    int
-	anchorY    int
-	mu         sync.Mutex
-	watcher    *fsnotify.Watcher
-	stopCh     chan struct{}
+	anchorX      int
+	anchorY      int
+	followCursor bool
+	mu           sync.Mutex
+	watcher      *fsnotify.Watcher
+	stopCh       chan struct{}
 }
 
 func NewApp(dataDir, assetsDir string, parentPID int, mode, initialTab string, anchorX, anchorY int) *App {
@@ -116,14 +118,15 @@ func NewApp(dataDir, assetsDir string, parentPID int, mode, initialTab string, a
 		initialTab = "usage"
 	}
 	return &App{
-		dataDir:    dataDir,
-		assetsDir:  assetsDir,
-		parentPID:  parentPID,
-		mode:       mode,
-		initialTab: initialTab,
-		anchorX:    anchorX,
-		anchorY:    anchorY,
-		stopCh:     make(chan struct{}),
+		dataDir:      dataDir,
+		assetsDir:    assetsDir,
+		parentPID:    parentPID,
+		mode:         mode,
+		initialTab:   initialTab,
+		anchorX:      anchorX,
+		anchorY:      anchorY,
+		followCursor: true,
+		stopCh:       make(chan struct{}),
 	}
 }
 
@@ -135,6 +138,7 @@ func defaultConfig() PetConfig {
 		AlwaysOnTop:   true,
 		Scale:         2,
 		ShowBubble:    true,
+		FollowCursor:  true,
 		SleepAfterSec: 180,
 		Position:      Position{X: -1, Y: -1},
 	}
@@ -157,6 +161,9 @@ func (a *App) startup(ctx context.Context) {
 		cfg.Visible = true
 		_ = a.writeConfig(cfg)
 	}
+	a.mu.Lock()
+	a.followCursor = cfg.FollowCursor
+	a.mu.Unlock()
 	runtime.WindowSetAlwaysOnTop(ctx, cfg.AlwaysOnTop)
 	if cfg.Position.X != -1 || cfg.Position.Y != -1 {
 		runtime.WindowSetPosition(ctx, cfg.Position.X, cfg.Position.Y)
@@ -166,9 +173,66 @@ func (a *App) startup(ctx context.Context) {
 
 	a.startWatcher()
 	a.startTicker()
+	a.startCursorTracker()
 	if a.parentPID > 0 {
 		a.startParentWatchdog()
 	}
+}
+
+func (a *App) startCursorTracker() {
+	if _, _, ok := getCursorPos(); !ok {
+		return
+	}
+	go func() {
+		ticker := time.NewTicker(90 * time.Millisecond)
+		defer ticker.Stop()
+
+		lastX, lastY := -1, -1
+		lastMoveAt := time.Time{}
+		looking := false
+
+		for {
+			select {
+			case <-a.stopCh:
+				return
+			case <-ticker.C:
+				a.mu.Lock()
+				enabled := a.followCursor
+				a.mu.Unlock()
+				if !enabled {
+					if looking {
+						looking = false
+						runtime.EventsEmit(a.ctx, "pet:look", map[string]interface{}{"active": false})
+					}
+					continue
+				}
+
+				cx, cy, ok := getCursorPos()
+				if !ok {
+					continue
+				}
+
+				if cx != lastX || cy != lastY {
+					lastX, lastY = cx, cy
+					lastMoveAt = time.Now()
+					looking = true
+
+					wx, wy := runtime.WindowGetPosition(a.ctx)
+					ww, wh := runtime.WindowGetSize(a.ctx)
+					dx := cx - (wx + ww/2)
+					dy := cy - (wy + wh/2)
+					runtime.EventsEmit(a.ctx, "pet:look", map[string]interface{}{
+						"active": true,
+						"dx":     dx,
+						"dy":     dy,
+					})
+				} else if looking && !lastMoveAt.IsZero() && time.Since(lastMoveAt) > 2500*time.Millisecond {
+					looking = false
+					runtime.EventsEmit(a.ctx, "pet:look", map[string]interface{}{"active": false})
+				}
+			}
+		}
+	}()
 }
 
 func (a *App) placePanel() {
@@ -346,6 +410,9 @@ func (a *App) emitSnapshot() {
 	}
 	snap := a.GetSnapshot()
 	if a.mode == "pet" {
+		a.mu.Lock()
+		a.followCursor = snap.Config.FollowCursor
+		a.mu.Unlock()
 		runtime.WindowSetAlwaysOnTop(a.ctx, snap.Config.AlwaysOnTop)
 		if !snap.Config.Visible {
 			runtime.Quit(a.ctx)
@@ -641,6 +708,12 @@ func (a *App) UpdateConfig(patch map[string]interface{}) Snapshot {
 	}
 	if v, ok := patch["showBubble"].(bool); ok {
 		cfg.ShowBubble = v
+	}
+	if v, ok := patch["followCursor"].(bool); ok {
+		cfg.FollowCursor = v
+		a.mu.Lock()
+		a.followCursor = v
+		a.mu.Unlock()
 	}
 	if v, ok := patch["alwaysOnTop"].(bool); ok {
 		cfg.AlwaysOnTop = v

@@ -20,6 +20,7 @@ let lastDrawW = 64;
 let lastDrawH = 64;
 let pendingUpload = null;
 let downPos = null;
+let isLookingAtCursor = false;
 
 function goApi() {
   return window.go?.main?.App;
@@ -148,6 +149,8 @@ function renderPet(snap) {
   syncPetWindowBounds();
   stopAnimation();
   stopAmbient();
+  isLookingAtCursor = false;
+  spriteEl.style.transform = '';
   frameIndex = 0;
 
   if (pet.mode === 'single' || !pet.states) {
@@ -165,12 +168,69 @@ function renderPet(snap) {
   }
 }
 
+function applyCursorLook(ev) {
+  if (!currentSnap?.activePet) return;
+  const stateName = currentSnap.effective?.state || 'idle';
+  const enabled = currentSnap.config?.followCursor !== false;
+  const pet = currentSnap.activePet;
+
+  if (!ev?.active || !enabled || stateName !== 'idle') {
+    if (isLookingAtCursor) {
+      isLookingAtCursor = false;
+      spriteEl.style.transform = '';
+      if (pet.mode === 'spritesheet' && stateName === 'idle') {
+        playSpriteSheetSpec(pet.states?.idle, lastDrawW, lastDrawH);
+        scheduleAmbientCycle(pet, lastDrawW, lastDrawH);
+      }
+    }
+    return;
+  }
+
+  const dx = Number(ev.dx) || 0;
+  const dy = Number(ev.dy) || 0;
+  const lookSpec = pet.states?.motion_5;
+
+  if (pet.mode === 'spritesheet' && lookSpec && lookSpec.dataUrl) {
+    isLookingAtCursor = true;
+    stopAnimation();
+    stopAmbient();
+    spriteEl.style.transform = '';
+
+    const frames = Math.max(1, Number(lookSpec.frames) || 1);
+    let idx = 0;
+    if (dx < -140) {
+      idx = 1; // far left
+    } else if (dx < -55) {
+      idx = dy < -40 ? 2 : 3; // up-left / slight left
+    } else if (dx > 140) {
+      idx = 5; // far right
+    } else if (dx > 55) {
+      idx = 4; // slight right
+    } else {
+      idx = 0; // center
+    }
+    if (idx >= frames) idx = frames - 1;
+
+    spriteEl.style.backgroundImage = `url("${lookSpec.dataUrl}")`;
+    spriteEl.style.backgroundSize = `${lastDrawW * frames}px ${lastDrawH}px`;
+    spriteEl.style.backgroundPosition = `-${idx * lastDrawW}px 0`;
+  } else {
+    isLookingAtCursor = true;
+    if (dx < -40) {
+      spriteEl.style.transform = 'scaleX(-1)';
+    } else if (dx > 40) {
+      spriteEl.style.transform = 'scaleX(1)';
+    }
+  }
+}
+
 function initPetMode(snap) {
   stageEl.classList.remove('hidden');
   if (snap) renderPet(snap);
 
   if (window.runtime?.EventsOn) {
     window.runtime.EventsOn('pet:update', (s) => renderPet(s));
+    window.runtime.EventsOn('pet:look', (ev) => applyCursorLook(ev));
   }
 
   petWrapEl.addEventListener('contextmenu', (e) => {
@@ -240,6 +300,7 @@ const btnSavePet = document.getElementById('btn-save-pet');
 const btnCancelUpload = document.getElementById('btn-cancel-upload');
 const chkBubble = document.getElementById('chk-bubble');
 const chkTopmost = document.getElementById('chk-topmost');
+const chkFollow = document.getElementById('chk-follow');
 
 function switchTab(tab) {
   const isUsage = tab === 'usage';
@@ -416,6 +477,7 @@ function renderSettings(snap) {
   });
   chkBubble.checked = Boolean(cfg.showBubble);
   chkTopmost.checked = Boolean(cfg.alwaysOnTop);
+  chkFollow.checked = cfg.followCursor !== false;
 }
 
 function escapeHtml(str) {
@@ -454,6 +516,11 @@ function initPanelMode(snap, initialTab) {
 
   chkTopmost.addEventListener('change', async () => {
     const next = await goApi()?.UpdateConfig({ alwaysOnTop: chkTopmost.checked });
+    if (next) renderSettings(next);
+  });
+
+  chkFollow.addEventListener('change', async () => {
+    const next = await goApi()?.UpdateConfig({ followCursor: chkFollow.checked });
     if (next) renderSettings(next);
   });
 

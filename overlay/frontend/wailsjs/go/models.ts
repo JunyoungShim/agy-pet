@@ -116,6 +116,7 @@ export namespace main {
 	    alwaysOnTop: boolean;
 	    scale: number;
 	    showBubble: boolean;
+	    followCursor: boolean;
 	    sleepAfterSec: number;
 	    position: Position;
 	
@@ -131,6 +132,7 @@ export namespace main {
 	        this.alwaysOnTop = source["alwaysOnTop"];
 	        this.scale = source["scale"];
 	        this.showBubble = source["showBubble"];
+	        this.followCursor = source["followCursor"];
 	        this.sleepAfterSec = source["sleepAfterSec"];
 	        this.position = this.convertValues(source["position"], Position);
 	    }

@@ -183,3 +183,12 @@ func hideCmdWindow(cmd *exec.Cmd) {
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 }
+
+func getCursorPos() (int, int, bool) {
+	var pt winPoint
+	ret, _, _ := procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+	if ret == 0 {
+		return 0, 0, false
+	}
+	return int(pt.X), int(pt.Y), true
+}
