@@ -19,6 +19,8 @@ var (
 	procShowWindow         = user32.NewProc("ShowWindow")
 	procGetCursorPos       = user32.NewProc("GetCursorPos")
 	procGetAsyncKeyState   = user32.NewProc("GetAsyncKeyState")
+	procMonitorFromPoint   = user32.NewProc("MonitorFromPoint")
+	procGetMonitorInfoW    = user32.NewProc("GetMonitorInfoW")
 	procDwmSetWindowAttr   = dwmapi.NewProc("DwmSetWindowAttribute")
 	procOpenProcess        = kernel32.NewProc("OpenProcess")
 	procGetExitCodeProcess = kernel32.NewProc("GetExitCodeProcess")
@@ -135,4 +137,40 @@ func setWindowPosAbsolute(ctx context.Context, title string, x, y int) {
 		0,
 		swpNoSize|swpNoZOrder|swpNoActivate,
 	)
+}
+
+const monitorDefaultToNearest = uintptr(2)
+
+type winRect struct {
+	Left   int32
+	Top    int32
+	Right  int32
+	Bottom int32
+}
+
+type monitorInfo struct {
+	CbSize    uint32
+	RcMonitor winRect
+	RcWork    winRect
+	DwFlags   uint32
+}
+
+func centerWindowOnPointMonitor(ctx context.Context, title string, anchorX, anchorY, w, h int) bool {
+	pt := uintptr(uint64(uint32(anchorX)) | (uint64(uint32(anchorY)) << 32))
+	hMon, _, _ := procMonitorFromPoint.Call(pt, monitorDefaultToNearest)
+	if hMon == 0 {
+		return false
+	}
+	var mi monitorInfo
+	mi.CbSize = uint32(unsafe.Sizeof(mi))
+	ret, _, _ := procGetMonitorInfoW.Call(hMon, uintptr(unsafe.Pointer(&mi)))
+	if ret == 0 {
+		return false
+	}
+	workW := int(mi.RcWork.Right - mi.RcWork.Left)
+	workH := int(mi.RcWork.Bottom - mi.RcWork.Top)
+	x := int(mi.RcWork.Left) + (workW-w)/2
+	y := int(mi.RcWork.Top) + (workH-h)/2
+	setWindowPosAbsolute(ctx, title, x, y)
+	return true
 }

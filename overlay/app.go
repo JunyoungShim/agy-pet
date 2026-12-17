@@ -267,31 +267,11 @@ func (a *App) startCursorTracker() {
 func (a *App) placePanel() {
 	w, h := runtime.WindowGetSize(a.ctx)
 	if a.anchorX != -1 || a.anchorY != -1 {
-		x := a.anchorX - w/2
-		y := a.anchorY - h - 12
-		setWindowPosAbsolute(a.ctx, "Agy Pet Panel", x, y)
-		return
-	}
-	screens, err := runtime.ScreenGetAll(a.ctx)
-	if err != nil || len(screens) == 0 {
-		return
-	}
-	target := screens[0]
-	for _, s := range screens {
-		if s.IsCurrent || s.IsPrimary {
-			target = s
-			break
+		if centerWindowOnPointMonitor(a.ctx, "Agy Pet Panel", a.anchorX, a.anchorY, w, h) {
+			return
 		}
 	}
-	x := target.Size.Width - w - 32
-	y := target.Size.Height - h - 72
-	if x < 16 {
-		x = 16
-	}
-	if y < 16 {
-		y = 16
-	}
-	runtime.WindowSetPosition(a.ctx, x, y)
+	runtime.WindowCenter(a.ctx)
 }
 
 func (a *App) startParentWatchdog() {

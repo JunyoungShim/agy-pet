@@ -35,3 +35,11 @@ func setWindowPosAbsolute(ctx context.Context, title string, x, y int) {
 		runtime.WindowSetPosition(ctx, x, y)
 	}
 }
+
+func centerWindowOnPointMonitor(ctx context.Context, title string, anchorX, anchorY, w, h int) bool {
+	if ctx != nil {
+		runtime.WindowCenter(ctx)
+		return true
+	}
+	return false
+}
