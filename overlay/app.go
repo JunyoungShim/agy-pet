@@ -92,15 +92,17 @@ type App struct {
 	ctx       context.Context
 	dataDir   string
 	assetsDir string
+	parentPID int
 	mu        sync.Mutex
 	watcher   *fsnotify.Watcher
 	stopCh    chan struct{}
 }
 
-func NewApp(dataDir, assetsDir string) *App {
+func NewApp(dataDir, assetsDir string, parentPID int) *App {
 	return &App{
 		dataDir:   dataDir,
 		assetsDir: assetsDir,
+		parentPID: parentPID,
 		stopCh:    make(chan struct{}),
 	}
 }
@@ -137,6 +139,29 @@ func (a *App) startup(ctx context.Context) {
 
 	a.startWatcher()
 	a.startTicker()
+	if a.parentPID > 0 {
+		a.startParentWatchdog()
+	}
+}
+
+func (a *App) startParentWatchdog() {
+	go func() {
+		ticker := time.NewTicker(1 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-a.stopCh:
+				return
+			case <-ticker.C:
+				if !isProcessAlive(a.parentPID) {
+					if a.ctx != nil {
+						runtime.Quit(a.ctx)
+					}
+					return
+				}
+			}
+		}
+	}()
 }
 
 func (a *App) domReady(ctx context.Context) {

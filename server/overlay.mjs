@@ -31,7 +31,7 @@ export function readOverlayPid(dataDir) {
   }
 }
 
-export function launchOverlay(pluginRoot, dataDir) {
+export function launchOverlay(pluginRoot, dataDir, options = {}) {
   const existingPid = readOverlayPid(dataDir);
   if (existingPid) {
     return { launched: false, alreadyRunning: true, pid: existingPid };
@@ -47,7 +47,11 @@ export function launchOverlay(pluginRoot, dataDir) {
   }
 
   const assetsDir = path.join(pluginRoot, 'assets', 'pets');
-  const child = spawn(binPath, ['--data-dir', dataDir, '--assets-dir', assetsDir], {
+  const args = ['--data-dir', dataDir, '--assets-dir', assetsDir];
+  if (Number(options.parentPid) > 0) {
+    args.push('--parent-pid', String(options.parentPid));
+  }
+  const child = spawn(binPath, args, {
     detached: true,
     stdio: 'ignore',
     windowsHide: false,

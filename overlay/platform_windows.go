@@ -10,12 +10,16 @@ import (
 var (
 	user32                  = syscall.NewLazyDLL("user32.dll")
 	dwmapi                  = syscall.NewLazyDLL("dwmapi.dll")
+	kernel32                = syscall.NewLazyDLL("kernel32.dll")
 	procFindWindowW         = user32.NewProc("FindWindowW")
 	procGetWindowLongPtrW   = user32.NewProc("GetWindowLongPtrW")
 	procSetWindowLongPtrW   = user32.NewProc("SetWindowLongPtrW")
 	procSetWindowPos        = user32.NewProc("SetWindowPos")
 	procShowWindow          = user32.NewProc("ShowWindow")
 	procDwmSetWindowAttr    = dwmapi.NewProc("DwmSetWindowAttribute")
+	procOpenProcess         = kernel32.NewProc("OpenProcess")
+	procGetExitCodeProcess  = kernel32.NewProc("GetExitCodeProcess")
+	procCloseHandle         = kernel32.NewProc("CloseHandle")
 )
 
 const (
@@ -35,7 +39,28 @@ const (
 
 	dwmwaWindowCornerPreference = uintptr(33)
 	dwmwcpDoNotRound            = uint32(1)
+
+	processQueryLimitedInfo = uintptr(0x1000)
+	stillActive             = uint32(259)
 )
+
+func isProcessAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	handle, _, _ := procOpenProcess.Call(processQueryLimitedInfo, 0, uintptr(pid))
+	if handle == 0 {
+		return false
+	}
+	defer procCloseHandle.Call(handle)
+
+	var exitCode uint32
+	ret, _, _ := procGetExitCodeProcess.Call(handle, uintptr(unsafe.Pointer(&exitCode)))
+	if ret == 0 {
+		return false
+	}
+	return exitCode == stillActive
+}
 
 func applyFloatingWindowStyle(title string) {
 	titlePtr, err := syscall.UTF16PtrFromString(title)

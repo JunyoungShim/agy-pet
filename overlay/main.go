@@ -41,9 +41,10 @@ func defaultAssetsDir() string {
 func main() {
 	dataDir := flag.String("data-dir", defaultDataDir(), "Plugin data directory")
 	assetsDir := flag.String("assets-dir", defaultAssetsDir(), "Built-in pets directory")
+	parentPID := flag.Int("parent-pid", 0, "Parent MCP server PID to watch; exit when parent exits")
 	flag.Parse()
 
-	app := NewApp(*dataDir, *assetsDir)
+	app := NewApp(*dataDir, *assetsDir, *parentPID)
 
 	err := wails.Run(&options.App{
 		Title:             "Agy Pet",

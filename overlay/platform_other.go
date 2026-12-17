@@ -2,6 +2,19 @@
 
 package main
 
+import (
+	"errors"
+	"syscall"
+)
+
 func applyFloatingWindowStyle(title string) {
 	// No-op on macOS / Linux
+}
+
+func isProcessAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
 }

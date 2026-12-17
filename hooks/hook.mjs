@@ -1,11 +1,5 @@
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { launchOverlay, readOverlayPid } from '../server/overlay.mjs';
-import { readConfig, readState, resolveDataDir, writeState } from '../server/store.mjs';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PLUGIN_ROOT = path.resolve(__dirname, '..');
+import { readState, resolveDataDir, writeState } from '../server/store.mjs';
 
 const PRUNE_AGE_MS = 2 * 60 * 60_000;
 
@@ -117,15 +111,6 @@ function main() {
       updatedAt: now,
       conversations: nextConversations,
     });
-
-    // Auto-launch overlay when visible & enabled (0-token GPT-style appearance)
-    const event = payload.hookEventName || '';
-    if (event === 'SessionStart' || (event === 'PreInvocation' && Number(payload.invocationNum) === 0)) {
-      const cfg = readConfig(dataDir);
-      if (cfg.visible && cfg.autoLaunch && !readOverlayPid(dataDir)) {
-        launchOverlay(PLUGIN_ROOT, dataDir);
-      }
-    }
   } catch {
     // Fail open: never block the Antigravity agent loop
   }

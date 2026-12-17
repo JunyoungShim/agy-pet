@@ -55,7 +55,11 @@ chmod +x scripts/install.sh
 
 설치 경로: `~/.gemini/config/plugins/agy-pet/`
 
-## CLI 커맨드 (`agy-pet`, 토큰 소모 없음)
+## 플러그인 Enable / Disable 자동 연동 (권장)
+
+Antigravity의 **Plugins** 메뉴에서 **Agy Pet**을 `Enable` 하면 펫이 자동으로 나타나고, `Disable` 하거나 Antigravity를 종료하면 펫도 자동으로 종료됩니다 (토큰 소모 0).
+
+## CLI 커맨드 (`agy-pet`, 선택용 보조 유틸리티)
 
 설치 스크립트가 `agy-pet` 커맨드를 함께 등록합니다 (Windows: User `PATH` 자동 추가, macOS/Linux: `~/.local/bin/agy-pet`).
 

@@ -40,6 +40,15 @@ function parseArgs(argv) {
 const { dataDir: DATA_DIR, pluginRoot: PLUGIN_ROOT } = parseArgs(process.argv.slice(2));
 ensureDir(DATA_DIR);
 
+let ownsOverlay = false;
+
+function shutdownOverlay() {
+  if (ownsOverlay) {
+    ownsOverlay = false;
+    stopOverlay(DATA_DIR);
+  }
+}
+
 const TOOLS = [
   {
     name: 'pet_show',
@@ -129,12 +138,14 @@ function handleToolCall(name, args = {}) {
   switch (name) {
     case 'pet_show': {
       writeConfig(DATA_DIR, { visible: true });
-      const launch = launchOverlay(PLUGIN_ROOT, DATA_DIR);
+      const launch = launchOverlay(PLUGIN_ROOT, DATA_DIR, { parentPid: process.pid });
+      ownsOverlay = true;
       return okResult({ visible: true, ...launch });
     }
 
     case 'pet_hide': {
       writeConfig(DATA_DIR, { visible: false });
+      ownsOverlay = false;
       const stopped = stopOverlay(DATA_DIR);
       return okResult({ visible: false, ...stopped });
     }
@@ -224,10 +235,12 @@ function handleMessage(msg) {
 
   switch (method) {
     case 'initialize': {
-      // Auto-launch overlay if configured
+      // Tie overlay lifecycle to plugin enablement (MCP server start/stop)
       const cfg = readConfig(DATA_DIR);
-      if (cfg.visible && cfg.autoLaunch) {
-        launchOverlay(PLUGIN_ROOT, DATA_DIR);
+      if (cfg.autoLaunch !== false && process.env.AGY_PET_NO_AUTOLAUNCH !== '1') {
+        writeConfig(DATA_DIR, { visible: true });
+        launchOverlay(PLUGIN_ROOT, DATA_DIR, { parentPid: process.pid });
+        ownsOverlay = true;
       }
       send({
         jsonrpc: '2.0',
@@ -278,3 +291,14 @@ rl.on('line', (line) => {
     // Ignore malformed lines
   }
 });
+
+rl.on('close', shutdownOverlay);
+process.on('SIGTERM', () => {
+  shutdownOverlay();
+  process.exit(0);
+});
+process.on('SIGINT', () => {
+  shutdownOverlay();
+  process.exit(0);
+});
+process.on('exit', shutdownOverlay);
