@@ -640,11 +640,29 @@ button:focus-visible {
 }
 
 .scale-ticks {
-  display: flex;
-  justify-content: space-between;
+  position: relative;
+  height: 14px;
   font-size: 10px;
   color: #71717a;
   font-variant-numeric: tabular-nums;
+}
+
+.scale-ticks span {
+  position: absolute;
+  top: 0;
+  left: calc(7px + (100% - 14px) * var(--pos, 0));
+  transform: translateX(-50%);
+}
+
+.scale-ticks span.tick-start {
+  left: 0;
+  transform: none;
+}
+
+.scale-ticks span.tick-end {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 
 /* Pill Toggle Switch */
