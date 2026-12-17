@@ -26,6 +26,10 @@ export function Hide() {
   return window['go']['main']['App']['Hide']();
 }
 
+export function OpenPanel(arg1) {
+  return window['go']['main']['App']['OpenPanel'](arg1);
+}
+
 export function PickPetImage() {
   return window['go']['main']['App']['PickPetImage']();
 }

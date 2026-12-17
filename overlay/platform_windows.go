@@ -4,6 +4,7 @@ package main
 
 import (
 	"os/exec"
+	"runtime"
 	"syscall"
 	"unsafe"
 )
@@ -23,6 +24,9 @@ var (
 	procTrackPopupMenu     = user32.NewProc("TrackPopupMenu")
 	procDestroyMenu        = user32.NewProc("DestroyMenu")
 	procGetCursorPos       = user32.NewProc("GetCursorPos")
+	procCreateWindowExW    = user32.NewProc("CreateWindowExW")
+	procDestroyWindow      = user32.NewProc("DestroyWindow")
+	procPostMessageW       = user32.NewProc("PostMessageW")
 	procDwmSetWindowAttr   = dwmapi.NewProc("DwmSetWindowAttribute")
 	procOpenProcess        = kernel32.NewProc("OpenProcess")
 	procGetExitCodeProcess = kernel32.NewProc("GetExitCodeProcess")
@@ -34,6 +38,8 @@ const (
 
 	wsExToolWindow = uintptr(0x00000080)
 	wsExAppWindow  = uintptr(0x00040000)
+	wsExTopmost    = uintptr(0x00000008)
+	wsPopup        = uintptr(0x80000000)
 
 	swHide           = uintptr(0)
 	swShowNoActivate = uintptr(4)
@@ -113,14 +119,27 @@ func isProcessAlive(pid int) bool {
 }
 
 func showNativeContextMenu(title string) string {
-	titlePtr, err := syscall.UTF16PtrFromString(title)
-	if err != nil {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	var pt winPoint
+	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+
+	className, _ := syscall.UTF16PtrFromString("STATIC")
+	emptyTitle, _ := syscall.UTF16PtrFromString("")
+	tmpHwnd, _, _ := procCreateWindowExW.Call(
+		wsExToolWindow|wsExTopmost,
+		uintptr(unsafe.Pointer(className)),
+		uintptr(unsafe.Pointer(emptyTitle)),
+		wsPopup,
+		uintptr(pt.X),
+		uintptr(pt.Y),
+		0, 0, 0, 0, 0, 0,
+	)
+	if tmpHwnd == 0 {
 		return ""
 	}
-	hwnd, _, _ := procFindWindowW.Call(0, uintptr(unsafe.Pointer(titlePtr)))
-	if hwnd == 0 {
-		return ""
-	}
+	defer procDestroyWindow.Call(tmpHwnd)
 
 	hMenu, _, _ := procCreatePopupMenu.Call()
 	if hMenu == 0 {
@@ -128,15 +147,14 @@ func showNativeContextMenu(title string) string {
 	}
 	defer procDestroyMenu.Call(hMenu)
 
-	usageLabel, _ := syscall.UTF16PtrFromString("사용량 확인 (Usage)")
+	usageLabel, _ := syscall.UTF16PtrFromString("활동 통계 (Stats)")
 	settingsLabel, _ := syscall.UTF16PtrFromString("설정 (Settings)")
 
 	procAppendMenuW.Call(hMenu, mfString, 1, uintptr(unsafe.Pointer(usageLabel)))
 	procAppendMenuW.Call(hMenu, mfString, 2, uintptr(unsafe.Pointer(settingsLabel)))
 
-	var pt winPoint
-	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
-	procSetForegroundWin.Call(hwnd)
+	procShowWindow.Call(tmpHwnd, swShowNoActivate)
+	procSetForegroundWin.Call(tmpHwnd)
 
 	cmdID, _, _ := procTrackPopupMenu.Call(
 		hMenu,
@@ -144,9 +162,10 @@ func showNativeContextMenu(title string) string {
 		uintptr(pt.X),
 		uintptr(pt.Y),
 		0,
-		hwnd,
+		tmpHwnd,
 		0,
 	)
+	procPostMessageW.Call(tmpHwnd, 0, 0, 0)
 
 	switch cmdID {
 	case 1:

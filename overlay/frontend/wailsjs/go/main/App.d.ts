@@ -14,6 +14,8 @@ export function GetSnapshot():Promise<main.Snapshot>;
 
 export function Hide():Promise<void>;
 
+export function OpenPanel(arg1:string):Promise<void>;
+
 export function PickPetImage():Promise<{[key: string]: string}>;
 
 export function ResizeAnchored(arg1:number,arg2:number):Promise<void>;

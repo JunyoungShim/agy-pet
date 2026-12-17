@@ -685,10 +685,9 @@ func (a *App) GetBootMode() map[string]string {
 	}
 }
 
-func (a *App) ShowNativeMenu() {
-	choice := showNativeContextMenu("Agy Pet")
-	if choice != "usage" && choice != "settings" {
-		return
+func (a *App) OpenPanel(tab string) {
+	if tab != "usage" && tab != "settings" {
+		tab = "settings"
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -699,13 +698,21 @@ func (a *App) ShowNativeMenu() {
 	cmd := exec.Command(
 		exe,
 		"--mode", "panel",
-		"--tab", choice,
+		"--tab", tab,
 		"--data-dir", a.dataDir,
 		"--assets-dir", a.assetsDir,
 		"--anchor-x", strconv.Itoa(x+w/2),
 		"--anchor-y", strconv.Itoa(y),
 	)
 	_ = cmd.Start()
+}
+
+func (a *App) ShowNativeMenu() {
+	choice := showNativeContextMenu("Agy Pet")
+	if choice != "usage" && choice != "settings" {
+		return
+	}
+	a.OpenPanel(choice)
 }
 
 func (a *App) PickPetImage() (map[string]string, error) {
