@@ -69,6 +69,29 @@ button:focus-visible {
 .badge.idle        { background: #8e8e93; }
 .badge.sleeping    { background: #818cf8; }
 
+.bubble.working .badge.working {
+  animation: agy-dot-pulse 1.5s ease-in-out infinite;
+}
+
+.bubble.working .bubble-text {
+  background: linear-gradient(90deg, #9ca3af 0%, #ffffff 45%, #ffffff 55%, #9ca3af 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: agy-shimmer 2.2s linear infinite;
+}
+
+@keyframes agy-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes agy-dot-pulse {
+  0%, 100% { opacity: 0.7; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.15); box-shadow: 0 0 8px #60a5fa; }
+}
+
 .pet-wrap {
   display: flex;
   align-items: center;

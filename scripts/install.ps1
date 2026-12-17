@@ -54,18 +54,17 @@ if ($UserPath) {
   }
 }
 
-# Auto-relaunch overlay if the plugin's MCP server is currently active
+# Signal active MCP server to relaunch overlay inside Antigravity's process tree
 $McpPidFile = Join-Path $DataDir "mcp.pid"
-$OverlayExe = Join-Path $TargetBin "agy-pet-overlay-win32-x64.exe"
-$AssetsDir = Join-Path $Target "assets\pets"
-if ((Test-Path $McpPidFile) -and (Test-Path $OverlayExe)) {
+$ReloadSignal = Join-Path $DataDir "reload.signal"
+if (Test-Path $McpPidFile) {
   $McpPidRaw = (Get-Content $McpPidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
   $McpPid = 0
   if ($McpPidRaw -and [int]::TryParse($McpPidRaw.Trim(), [ref]$McpPid)) {
     $McpProc = Get-Process -Id $McpPid -ErrorAction SilentlyContinue
     if ($McpProc) {
-      Start-Process -FilePath $OverlayExe -ArgumentList @("--data-dir", $DataDir, "--assets-dir", $AssetsDir, "--parent-pid", $McpPid) | Out-Null
-      Write-Host "Auto-relaunched agy-pet overlay (parent MCP pid: $McpPid)."
+      [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds().ToString() | Set-Content -Path $ReloadSignal -Encoding ASCII
+      Write-Host "Signaled active MCP server (pid: $McpPid) to relaunch agy-pet overlay."
     }
   }
 }

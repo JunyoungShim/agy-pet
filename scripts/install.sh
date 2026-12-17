@@ -27,22 +27,13 @@ if [ -L "${BIN_LINK_DIR}/agy-pet" ] || [ -f "${BIN_LINK_DIR}/agy-pet" ]; then
   rm -f "${BIN_LINK_DIR}/agy-pet"
 fi
 
-# Auto-relaunch overlay if the plugin's MCP server is currently active
+# Signal active MCP server to relaunch overlay inside Antigravity's process tree
 MCP_PID_FILE="${DATA_DIR}/mcp.pid"
 if [ -f "${MCP_PID_FILE}" ]; then
   MCP_PID="$(cat "${MCP_PID_FILE}" | tr -d '[:space:]')"
   if [ -n "${MCP_PID}" ] && kill -0 "${MCP_PID}" 2>/dev/null; then
-    OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
-    ARCH="$(uname -m)"
-    case "${ARCH}" in
-      x86_64|amd64) ARCH="x64" ;;
-      aarch64|arm64) ARCH="arm64" ;;
-    esac
-    BIN="${TARGET}/bin/agy-pet-overlay-${OS}-${ARCH}"
-    if [ -x "${BIN}" ]; then
-      nohup "${BIN}" --data-dir "${DATA_DIR}" --assets-dir "${TARGET}/assets/pets" --parent-pid "${MCP_PID}" >/dev/null 2>&1 &
-      echo "Auto-relaunched agy-pet overlay (parent MCP pid: ${MCP_PID})."
-    fi
+    date +%s > "${DATA_DIR}/reload.signal"
+    echo "Signaled active MCP server (pid: ${MCP_PID}) to relaunch agy-pet overlay."
   fi
 fi
 

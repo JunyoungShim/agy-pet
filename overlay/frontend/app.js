@@ -129,10 +129,12 @@ function renderPet(snap) {
 
   if (cfg.showBubble && stateName !== 'idle' && stateName !== 'sleeping') {
     bubbleEl.classList.remove('hidden');
+    bubbleEl.classList.toggle('working', stateName === 'working');
     badgeEl.className = `badge ${stateName}`;
     bubbleTextEl.textContent = formatBubbleText(eff);
   } else {
     bubbleEl.classList.add('hidden');
+    bubbleEl.classList.remove('working');
   }
 
   if (!pet) return;

@@ -41,6 +41,37 @@ const { dataDir: DATA_DIR, pluginRoot: PLUGIN_ROOT } = parseArgs(process.argv.sl
 ensureDir(DATA_DIR);
 
 let ownsOverlay = false;
+let reloadWatcher = null;
+let reloadDebounce = null;
+
+function startReloadWatcher() {
+  if (reloadWatcher) return;
+  try {
+    reloadWatcher = fs.watch(DATA_DIR, (_ev, filename) => {
+      if (filename !== 'reload.signal') return;
+      clearTimeout(reloadDebounce);
+      reloadDebounce = setTimeout(() => {
+        if (ownsOverlay) {
+          launchOverlay(PLUGIN_ROOT, DATA_DIR, { parentPid: process.pid });
+        }
+      }, 200);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+function stopReloadWatcher() {
+  clearTimeout(reloadDebounce);
+  if (reloadWatcher) {
+    try {
+      reloadWatcher.close();
+    } catch {
+      // ignore
+    }
+    reloadWatcher = null;
+  }
+}
 
 function writeMcpPid() {
   try {
@@ -62,6 +93,7 @@ function removeMcpPid() {
 }
 
 function shutdownOverlay() {
+  stopReloadWatcher();
   removeMcpPid();
   if (ownsOverlay) {
     ownsOverlay = false;
@@ -262,6 +294,7 @@ function handleMessage(msg) {
       const cfg = readConfig(DATA_DIR);
       if (cfg.autoLaunch !== false && process.env.AGY_PET_NO_AUTOLAUNCH !== '1') {
         writeMcpPid();
+        startReloadWatcher();
         writeConfig(DATA_DIR, { visible: true });
         launchOverlay(PLUGIN_ROOT, DATA_DIR, { parentPid: process.pid });
         ownsOverlay = true;
