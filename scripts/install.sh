@@ -21,6 +21,32 @@ for item in plugin.json hooks.json mcp_config.json README.md hooks server skills
   fi
 done
 
+# Ensure overlay binary exists (download prebuilt release binary if missing)
+mkdir -p "${TARGET}/bin"
+UNAME_S="$(uname -s)"
+UNAME_M="$(uname -m)"
+PLATFORM=""
+ARCH=""
+case "${UNAME_S}" in
+  Darwin) PLATFORM="darwin" ;;
+  Linux)  PLATFORM="linux" ;;
+esac
+case "${UNAME_M}" in
+  arm64|aarch64) ARCH="arm64" ;;
+  x86_64|amd64)  ARCH="x64" ;;
+esac
+
+if [ -n "${PLATFORM}" ] && [ -n "${ARCH}" ]; then
+  BIN_NAME="agy-pet-overlay-${PLATFORM}-${ARCH}"
+  BIN_PATH="${TARGET}/bin/${BIN_NAME}"
+  if [ ! -f "${BIN_PATH}" ]; then
+    RELEASE_URL="https://github.com/JunyoungShim/agy-pet/releases/latest/download/${BIN_NAME}"
+    echo "Downloading prebuilt overlay (${BIN_NAME}) from GitHub Releases ..."
+    curl -fsSL "${RELEASE_URL}" -o "${BIN_PATH}"
+  fi
+fi
+chmod +x "${TARGET}/bin/agy-pet-overlay-"* 2>/dev/null || true
+
 # Clean up legacy CLI files and symlink if present
 rm -rf "${TARGET}/cli"
 if [ -L "${BIN_LINK_DIR}/agy-pet" ] || [ -f "${BIN_LINK_DIR}/agy-pet" ]; then

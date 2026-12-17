@@ -39,6 +39,13 @@ if (Test-Path $LegacyCliDir) {
   Remove-Item -Recurse -Force $LegacyCliDir
 }
 $TargetBin = Join-Path $Target "bin"
+New-Item -ItemType Directory -Force -Path $TargetBin | Out-Null
+$OverlayExe = Join-Path $TargetBin "agy-pet-overlay-win32-x64.exe"
+if (-not (Test-Path $OverlayExe)) {
+  $ReleaseUrl = "https://github.com/JunyoungShim/agy-pet/releases/latest/download/agy-pet-overlay-win32-x64.exe"
+  Write-Host "Downloading prebuilt overlay (agy-pet-overlay-win32-x64.exe) from GitHub Releases ..."
+  Invoke-WebRequest -Uri $ReleaseUrl -OutFile $OverlayExe -UseBasicParsing
+}
 $LegacyCmd = Join-Path $TargetBin "agy-pet.cmd"
 if (Test-Path $LegacyCmd) {
   Remove-Item -Force $LegacyCmd

@@ -26,17 +26,17 @@ type Position struct {
 }
 
 type PetConfig struct {
-	PetID         string   `json:"petId"`
-	Visible       bool     `json:"visible"`
-	AutoLaunch    bool     `json:"autoLaunch"`
-	AlwaysOnTop   bool     `json:"alwaysOnTop"`
-	Scale         float64  `json:"scale"`
+	PetID              string   `json:"petId"`
+	Visible            bool     `json:"visible"`
+	AutoLaunch         bool     `json:"autoLaunch"`
+	AlwaysOnTop        bool     `json:"alwaysOnTop"`
+	Scale              float64  `json:"scale"`
 	ShowBubble         bool     `json:"showBubble"`
 	FollowCursor       bool     `json:"followCursor"`
 	PetPickerCollapsed bool     `json:"petPickerCollapsed"`
 	Language           string   `json:"language"`
 	SleepAfterSec      int      `json:"sleepAfterSec"`
-	Position      Position `json:"position"`
+	Position           Position `json:"position"`
 }
 
 type ConversationState struct {
@@ -799,7 +799,7 @@ func (a *App) ResizeAnchored(newW, newH int) {
 		runtime.WindowSetSize(a.ctx, newW, newH)
 		if newL, newT, newR, newB, ok2 := getWindowRectAbsolute("Agy Pet"); ok2 {
 			newX := oldCenterX - (newR-newL)/2
-			newY := oldBottomY - (newB-newT)
+			newY := oldBottomY - (newB - newT)
 			setWindowPosAbsolute(a.ctx, "Agy Pet", newX, newY)
 			return
 		}
