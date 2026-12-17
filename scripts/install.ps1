@@ -13,7 +13,6 @@ $Items = @(
   "README.md",
   "hooks",
   "server",
-  "cli",
   "skills",
   "assets",
   "bin"
@@ -30,28 +29,25 @@ foreach ($Item in $Items) {
   }
 }
 
+# Clean up legacy CLI files and User PATH entry if present
+$LegacyCliDir = Join-Path $Target "cli"
+if (Test-Path $LegacyCliDir) {
+  Remove-Item -Recurse -Force $LegacyCliDir
+}
 $TargetBin = Join-Path $Target "bin"
-New-Item -ItemType Directory -Force -Path $TargetBin | Out-Null
-
-$CmdWrapper = Join-Path $TargetBin "agy-pet.cmd"
-@"
-@echo off
-node "%~dp0..\cli\agy-pet.mjs" %*
-"@ | Set-Content -Path $CmdWrapper -Encoding ASCII
+$LegacyCmd = Join-Path $TargetBin "agy-pet.cmd"
+if (Test-Path $LegacyCmd) {
+  Remove-Item -Force $LegacyCmd
+}
 
 $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
-$Parts = @()
 if ($UserPath) {
   $Parts = $UserPath -split ";" | Where-Object { $_ -and $_.Trim() -ne "" }
-}
-$AlreadyInPath = $Parts | Where-Object { $_.TrimEnd("\") -ieq $TargetBin.TrimEnd("\") }
-if (-not $AlreadyInPath) {
-  $NewPath = (@($Parts) + @($TargetBin)) -join ";"
-  [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
-  $env:Path = "$env:Path;$TargetBin"
-  Write-Host "Added $TargetBin to User PATH. Open a new terminal to use 'agy-pet'."
-} else {
-  Write-Host "$TargetBin is already in User PATH."
+  $Filtered = @($Parts | Where-Object { $_.TrimEnd("\") -ine $TargetBin.TrimEnd("\") })
+  if ($Filtered.Count -ne $Parts.Count) {
+    [Environment]::SetEnvironmentVariable("Path", ($Filtered -join ";"), "User")
+    Write-Host "Removed $TargetBin from User PATH."
+  }
 }
 
-Write-Host "Done! Installed agy-pet plugin and 'agy-pet' CLI to $Target"
+Write-Host "Done! Installed agy-pet plugin to $Target"

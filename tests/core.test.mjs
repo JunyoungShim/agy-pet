@@ -16,7 +16,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const HOOK_PATH = path.join(ROOT, 'hooks', 'hook.mjs');
 const MCP_PATH = path.join(ROOT, 'server', 'mcp.mjs');
-const CLI_PATH = path.join(ROOT, 'cli', 'agy-pet.mjs');
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'agy-pet-test-'));
@@ -213,44 +212,6 @@ test('server/mcp.mjs handles initialize, tools/list, pet_list, pet_select, pet_s
     assert.equal(statusData.config.petId, 'pixel-cat');
   } finally {
     child.kill();
-    fs.rmSync(dataDir, { recursive: true, force: true });
-  }
-});
-
-test('cli/agy-pet.mjs supports list, select, scale, status, and off', () => {
-  const dataDir = makeTempDir();
-  const runCli = (args) =>
-    spawnSync(process.execPath, [CLI_PATH, ...args], {
-      env: { ...process.env, AGY_PET_DATA_DIR: dataDir },
-      encoding: 'utf8',
-    });
-
-  try {
-    let res = runCli(['list']);
-    assert.equal(res.status, 0);
-    assert.match(res.stdout, /pixel-bot/);
-    assert.match(res.stdout, /pixel-cat/);
-    assert.match(res.stdout, /pixel-slime/);
-
-    res = runCli(['select', 'pixel-slime']);
-    assert.equal(res.status, 0);
-    assert.match(res.stdout, /Selected pet: pixel-slime/);
-
-    res = runCli(['scale', '3']);
-    assert.equal(res.status, 0);
-    assert.match(res.stdout, /3x/);
-
-    res = runCli(['off']);
-    assert.equal(res.status, 0);
-
-    res = runCli(['status']);
-    assert.equal(res.status, 0);
-    const status = JSON.parse(res.stdout);
-    assert.equal(status.petId, 'pixel-slime');
-    assert.equal(status.scale, 3);
-    assert.equal(status.visible, false);
-    assert.equal(status.running, false);
-  } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });

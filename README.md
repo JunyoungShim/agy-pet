@@ -55,23 +55,9 @@ chmod +x scripts/install.sh
 
 설치 경로: `~/.gemini/config/plugins/agy-pet/`
 
-## 플러그인 Enable / Disable 자동 연동 (권장)
+## 플러그인 Enable / Disable 자동 연동
 
 Antigravity의 **Plugins** 메뉴에서 **Agy Pet**을 `Enable` 하면 펫이 자동으로 나타나고, `Disable` 하거나 Antigravity를 종료하면 펫도 자동으로 종료됩니다 (토큰 소모 0).
-
-## CLI 커맨드 (`agy-pet`, 선택용 보조 유틸리티)
-
-설치 스크립트가 `agy-pet` 커맨드를 함께 등록합니다 (Windows: User `PATH` 자동 추가, macOS/Linux: `~/.local/bin/agy-pet`).
-
-```bash
-agy-pet on               # 펫 켜기 (visible=true + 오버레이 실행)
-agy-pet off              # 펫 끄기 (visible=false + 오버레이 종료)
-agy-pet toggle           # 켜기/끄기 전환
-agy-pet list             # 기본 3종 + 커스텀 펫 목록
-agy-pet select pixel-cat # 펫 교체
-agy-pet scale 2          # 배율 설정 (1, 2, 3)
-agy-pet status           # 현재 상태 및 실행 여부 확인
-```
 
 ## 커스텀 펫 `pet.json` 포맷
 
