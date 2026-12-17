@@ -3,8 +3,11 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"syscall"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 func applyFloatingWindowStyle(title string) {
@@ -25,4 +28,10 @@ func getCursorPos() (int, int, bool) {
 
 func isLeftMouseDown() bool {
 	return false
+}
+
+func setWindowPosAbsolute(ctx context.Context, title string, x, y int) {
+	if ctx != nil {
+		runtime.WindowSetPosition(ctx, x, y)
+	}
 }

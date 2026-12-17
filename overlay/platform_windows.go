@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"syscall"
 	"unsafe"
 )
@@ -114,4 +115,24 @@ func getCursorPos() (int, int, bool) {
 func isLeftMouseDown() bool {
 	ret, _, _ := procGetAsyncKeyState.Call(uintptr(0x01)) // VK_LBUTTON
 	return (ret & 0x8000) != 0
+}
+
+func setWindowPosAbsolute(ctx context.Context, title string, x, y int) {
+	titlePtr, err := syscall.UTF16PtrFromString(title)
+	if err != nil {
+		return
+	}
+	hwnd, _, _ := procFindWindowW.Call(0, uintptr(unsafe.Pointer(titlePtr)))
+	if hwnd == 0 {
+		return
+	}
+	procSetWindowPos.Call(
+		hwnd,
+		0,
+		uintptr(int32(x)),
+		uintptr(int32(y)),
+		0,
+		0,
+		swpNoSize|swpNoZOrder|swpNoActivate,
+	)
 }

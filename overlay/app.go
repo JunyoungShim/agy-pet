@@ -168,7 +168,7 @@ func (a *App) startup(ctx context.Context) {
 	a.mu.Unlock()
 	runtime.WindowSetAlwaysOnTop(ctx, cfg.AlwaysOnTop)
 	if cfg.Position.X != -1 || cfg.Position.Y != -1 {
-		runtime.WindowSetPosition(ctx, cfg.Position.X, cfg.Position.Y)
+		setWindowPosAbsolute(ctx, "Agy Pet", cfg.Position.X, cfg.Position.Y)
 	} else {
 		a.placeBottomRight()
 	}
@@ -265,6 +265,13 @@ func (a *App) startCursorTracker() {
 }
 
 func (a *App) placePanel() {
+	w, h := runtime.WindowGetSize(a.ctx)
+	if a.anchorX != -1 || a.anchorY != -1 {
+		x := a.anchorX - w/2
+		y := a.anchorY - h - 12
+		setWindowPosAbsolute(a.ctx, "Agy Pet Panel", x, y)
+		return
+	}
 	screens, err := runtime.ScreenGetAll(a.ctx)
 	if err != nil || len(screens) == 0 {
 		return
@@ -276,27 +283,13 @@ func (a *App) placePanel() {
 			break
 		}
 	}
-	w, h := runtime.WindowGetSize(a.ctx)
 	x := target.Size.Width - w - 32
 	y := target.Size.Height - h - 72
-	if a.anchorX >= 0 && a.anchorY >= 0 {
-		x = a.anchorX - w/2
-		y = a.anchorY - h - 12
-		if y < 24 {
-			y = a.anchorY + 80
-		}
-	}
 	if x < 16 {
 		x = 16
 	}
-	if x+w > target.Size.Width-16 {
-		x = target.Size.Width - w - 16
-	}
 	if y < 16 {
 		y = 16
-	}
-	if y+h > target.Size.Height-48 {
-		y = target.Size.Height - h - 48
 	}
 	runtime.WindowSetPosition(a.ctx, x, y)
 }
@@ -809,7 +802,7 @@ func (a *App) ResizeAnchored(newW, newH int) {
 	newX := x + (oldW-newW)/2
 	newY := y + (oldH - newH)
 	runtime.WindowSetSize(a.ctx, newW, newH)
-	runtime.WindowSetPosition(a.ctx, newX, newY)
+	setWindowPosAbsolute(a.ctx, "Agy Pet", newX, newY)
 }
 
 func (a *App) SavePosition() {
