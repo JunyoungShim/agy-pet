@@ -135,7 +135,7 @@ function initPetMode(snap) {
 
   petWrapEl.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    goApi()?.ShowNativeMenu();
+    goApi()?.OpenPanel('settings');
   });
 
   petWrapEl.addEventListener('dblclick', () => {
