@@ -5,7 +5,7 @@
   "description": "Lightweight cross-platform floating desktop pet companion that reflects real-time Antigravity agent states with 3 built-in pixel pets and custom pet support.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Show my desktop pet",
+    "List available pets",
     "Switch to pixel-cat",
     "Add a custom pet"
   ]

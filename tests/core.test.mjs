@@ -162,7 +162,7 @@ test('listPets returns 3 built-ins and addCustomPet registers custom single-imag
   }
 });
 
-test('server/mcp.mjs handles initialize, tools/list, pet_list, pet_select, pet_status', async () => {
+test('server/mcp.mjs handles initialize, tools/list, pet_list, pet_select', async () => {
   const dataDir = makeTempDir();
   const child = spawn(process.execPath, [MCP_PATH, '--data-dir', dataDir, '--plugin-root', ROOT], {
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -194,7 +194,7 @@ test('server/mcp.mjs handles initialize, tools/list, pet_list, pet_select, pet_s
     sendReq(2, 'tools/list');
     sendReq(3, 'tools/call', { name: 'pet_list', arguments: {} });
     sendReq(4, 'tools/call', { name: 'pet_select', arguments: { petId: 'pixel-cat' } });
-    sendReq(5, 'tools/call', { name: 'pet_status', arguments: {} });
+    sendReq(5, 'tools/call', { name: 'pet_list', arguments: {} });
 
     await new Promise((resolve) => {
       const check = setInterval(() => {
@@ -211,7 +211,10 @@ test('server/mcp.mjs handles initialize, tools/list, pet_list, pet_select, pet_s
 
     assert.equal(responses.length, 5);
     assert.equal(responses[0].result.serverInfo.name, 'agy-pet');
-    assert.ok(responses[1].result.tools.some((t) => t.name === 'pet_show'));
+    assert.deepEqual(
+      responses[1].result.tools.map((t) => t.name).sort(),
+      ['pet_add_custom', 'pet_list', 'pet_select']
+    );
 
     const listData = JSON.parse(responses[2].result.content[0].text);
     assert.equal(listData.pets.length, 3);
@@ -219,8 +222,8 @@ test('server/mcp.mjs handles initialize, tools/list, pet_list, pet_select, pet_s
     const selectData = JSON.parse(responses[3].result.content[0].text);
     assert.equal(selectData.selected, 'pixel-cat');
 
-    const statusData = JSON.parse(responses[4].result.content[0].text);
-    assert.equal(statusData.config.petId, 'pixel-cat');
+    const listAfterData = JSON.parse(responses[4].result.content[0].text);
+    assert.equal(listAfterData.activePetId, 'pixel-cat');
   } finally {
     child.kill();
     fs.rmSync(dataDir, { recursive: true, force: true });

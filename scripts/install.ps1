@@ -17,7 +17,6 @@ $Items = @(
   "README.md",
   "hooks",
   "server",
-  "skills",
   "assets",
   "bin"
 )
@@ -33,7 +32,11 @@ foreach ($Item in $Items) {
   }
 }
 
-# Clean up legacy CLI files and User PATH entry if present
+# Clean up legacy CLI files, redundant skills, and User PATH entry if present
+$LegacySkillsDir = Join-Path $Target "skills"
+if (Test-Path $LegacySkillsDir) {
+  Remove-Item -Recurse -Force $LegacySkillsDir
+}
 $LegacyCliDir = Join-Path $Target "cli"
 if (Test-Path $LegacyCliDir) {
   Remove-Item -Recurse -Force $LegacyCliDir

@@ -12,7 +12,7 @@ sleep 0.3
 
 mkdir -p "${TARGET}"
 
-for item in plugin.json hooks.json mcp_config.json README.md hooks server skills assets bin; do
+for item in plugin.json hooks.json mcp_config.json README.md hooks server assets bin; do
   src="${ROOT}/${item}"
   dst="${TARGET}/${item}"
   if [ -e "${src}" ]; then
@@ -47,7 +47,8 @@ if [ -n "${PLATFORM}" ] && [ -n "${ARCH}" ]; then
 fi
 chmod +x "${TARGET}/bin/agy-pet-overlay-"* 2>/dev/null || true
 
-# Clean up legacy CLI files and symlink if present
+# Clean up legacy CLI files, redundant skills, and symlink if present
+rm -rf "${TARGET}/skills"
 rm -rf "${TARGET}/cli"
 if [ -L "${BIN_LINK_DIR}/agy-pet" ] || [ -f "${BIN_LINK_DIR}/agy-pet" ]; then
   rm -f "${BIN_LINK_DIR}/agy-pet"

@@ -52,7 +52,7 @@ Installed to: `~/.gemini/config/plugins/agy-pet/`
 
 - **Automatic Launch**: Enable **Agy Pet** in Antigravity's **Plugins** manager — the pet appears automatically with zero token usage, and closes when disabled or when Antigravity exits.
 - **Stats & Settings**: Click or right-click the pet to open the menu (`Stats` / `Settings`).
-- **Chat Commands**: Use `/pet` or `/hatch-pet` (or ask *"Switch to pixel-cat"*, *"Add a custom pet"*).
+- **Chat Commands (~14 tokens)**: Ask *"List available pets"*, *"Switch to pixel-cat"*, or *"Add a custom pet"* (powered by only 3 lazy-loaded MCP tools: `pet_list`, `pet_select`, `pet_add_custom`).
 
 ## Building from Source (Optional)
 

@@ -2,14 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { launchOverlay, readOverlayPid, stopOverlay } from './overlay.mjs';
+import { launchOverlay, stopOverlay } from './overlay.mjs';
 import {
   addCustomPet,
-  computeEffectiveState,
   ensureDir,
   listPets,
   readConfig,
-  readState,
   resolveDataDir,
   writeConfig,
 } from './store.mjs';
@@ -103,21 +101,6 @@ function shutdownOverlay() {
 
 const TOOLS = [
   {
-    name: 'pet_show',
-    description: 'Show the floating desktop pet overlay and enable visibility.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-  },
-  {
-    name: 'pet_hide',
-    description: 'Hide/close the floating desktop pet overlay.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-  },
-  {
-    name: 'pet_status',
-    description: 'Get the current pet state, active pet, configuration, and overlay status.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-  },
-  {
     name: 'pet_list',
     description: 'List all built-in and custom pets available.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
@@ -131,21 +114,6 @@ const TOOLS = [
         petId: { type: 'string', description: 'ID of the pet to select.' },
       },
       required: ['petId'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'pet_config',
-    description: 'Update pet overlay preferences such as scale, speech bubble, alwaysOnTop, or sleep timeout.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        scale: { type: 'number', minimum: 0.5, maximum: 3.0, description: 'Pixel scale ratio (0.5 to 3.0).' },
-        showBubble: { type: 'boolean', description: 'Show status speech bubble above pet.' },
-        alwaysOnTop: { type: 'boolean', description: 'Keep floating window above other windows.' },
-        sleepAfterSec: { type: 'number', description: 'Seconds of inactivity before pet sleeps.' },
-        autoLaunch: { type: 'boolean', description: 'Auto-launch overlay when MCP server starts.' },
-      },
       additionalProperties: false,
     },
   },
@@ -188,34 +156,6 @@ function errResult(message) {
 
 function handleToolCall(name, args = {}) {
   switch (name) {
-    case 'pet_show': {
-      writeConfig(DATA_DIR, { visible: true });
-      const launch = launchOverlay(PLUGIN_ROOT, DATA_DIR, { parentPid: process.pid });
-      ownsOverlay = true;
-      return okResult({ visible: true, ...launch });
-    }
-
-    case 'pet_hide': {
-      writeConfig(DATA_DIR, { visible: false });
-      ownsOverlay = false;
-      const stopped = stopOverlay(DATA_DIR);
-      return okResult({ visible: false, ...stopped });
-    }
-
-    case 'pet_status': {
-      const config = readConfig(DATA_DIR);
-      const state = readState(DATA_DIR);
-      const effective = computeEffectiveState(state, config);
-      const overlayPid = readOverlayPid(DATA_DIR);
-      return okResult({
-        effective,
-        config,
-        overlayRunning: Boolean(overlayPid),
-        overlayPid,
-        dataDir: DATA_DIR,
-      });
-    }
-
     case 'pet_list': {
       const config = readConfig(DATA_DIR);
       const pets = listPets(PLUGIN_ROOT, DATA_DIR).map((p) => ({
@@ -236,20 +176,6 @@ function handleToolCall(name, args = {}) {
       }
       const next = writeConfig(DATA_DIR, { petId: found.id });
       return okResult({ selected: found.id, name: found.name, config: next });
-    }
-
-    case 'pet_config': {
-      const patch = {};
-      if (args.scale !== undefined) {
-        const s = Math.min(3.0, Math.max(0.5, Number(args.scale) || 2.0));
-        patch.scale = Math.round(s * 100) / 100;
-      }
-      if (args.showBubble !== undefined) patch.showBubble = Boolean(args.showBubble);
-      if (args.alwaysOnTop !== undefined) patch.alwaysOnTop = Boolean(args.alwaysOnTop);
-      if (args.sleepAfterSec !== undefined) patch.sleepAfterSec = Math.max(10, Number(args.sleepAfterSec));
-      if (args.autoLaunch !== undefined) patch.autoLaunch = Boolean(args.autoLaunch);
-      const next = writeConfig(DATA_DIR, patch);
-      return okResult({ config: next });
     }
 
     case 'pet_add_custom': {
