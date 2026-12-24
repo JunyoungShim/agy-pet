@@ -665,14 +665,18 @@ func isValidPetID(id string) bool {
 }
 
 func safeJoinUnder(baseDir, rel string) (string, bool) {
-	if rel == "" || filepath.IsAbs(rel) {
+	if rel == "" || strings.ContainsRune(rel, 0) || filepath.IsAbs(rel) {
+		return "", false
+	}
+	normalized := strings.ReplaceAll(rel, "\\", "/")
+	if strings.HasPrefix(normalized, "/") || filepath.IsAbs(normalized) {
 		return "", false
 	}
 	absBase, err := filepath.Abs(baseDir)
 	if err != nil {
 		return "", false
 	}
-	absTarget, err := filepath.Abs(filepath.Join(absBase, rel))
+	absTarget, err := filepath.Abs(filepath.Join(absBase, filepath.FromSlash(normalized)))
 	if err != nil {
 		return "", false
 	}

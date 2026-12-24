@@ -33,7 +33,17 @@ func TestSafeJoinUnder(t *testing.T) {
 		t.Fatalf("got %s, want %s", p, want)
 	}
 
-	for _, bad := range []string{"", ".", "..", "../outside.png", `..\outside.png`, base} {
+	for _, bad := range []string{
+		"",
+		".",
+		"..",
+		"../outside.png",
+		`..\outside.png`,
+		"/etc/passwd",
+		`\\server\share\x.png`,
+		`sub\..\..\outside.png`,
+		base,
+	} {
 		if _, ok := safeJoinUnder(base, bad); ok {
 			t.Errorf("expected %q to be rejected", bad)
 		}
