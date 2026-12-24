@@ -99,6 +99,12 @@ type Snapshot struct {
 	Pets      []PetSummary   `json:"pets"`
 }
 
+type cachedDataURL struct {
+	modTime int64
+	size    int64
+	url     string
+}
+
 type App struct {
 	ctx          context.Context
 	dataDir      string
@@ -110,6 +116,8 @@ type App struct {
 	anchorY      int
 	followCursor bool
 	mu           sync.Mutex
+	cacheMu      sync.RWMutex
+	dataURLCache map[string]cachedDataURL
 	watcher      *fsnotify.Watcher
 	stopCh       chan struct{}
 }
@@ -130,6 +138,7 @@ func NewApp(dataDir, assetsDir string, parentPID int, mode, initialTab string, a
 		anchorX:      anchorX,
 		anchorY:      anchorY,
 		followCursor: true,
+		dataURLCache: make(map[string]cachedDataURL),
 		stopCh:       make(chan struct{}),
 	}
 }
@@ -188,6 +197,14 @@ func (a *App) startCursorTracker() {
 	if _, _, ok := getCursorPos(); !ok {
 		return
 	}
+	getWinBounds := func() (x, y, w, h int) {
+		if l, t, r, b, ok := getWindowRectAbsolute("Agy Pet"); ok {
+			return l, t, r - l, b - t
+		}
+		wx, wy := runtime.WindowGetPosition(a.ctx)
+		ww, wh := runtime.WindowGetSize(a.ctx)
+		return wx, wy, ww, wh
+	}
 	go func() {
 		ticker := time.NewTicker(90 * time.Millisecond)
 		defer ticker.Stop()
@@ -196,7 +213,7 @@ func (a *App) startCursorTracker() {
 		lastMoveAt := time.Time{}
 		looking := false
 
-		lastWinX, lastWinY := runtime.WindowGetPosition(a.ctx)
+		lastWinX, lastWinY, _, _ := getWinBounds()
 		lastWinMoveAt := time.Time{}
 		dragging := false
 
@@ -205,13 +222,25 @@ func (a *App) startCursorTracker() {
 			case <-a.stopCh:
 				return
 			case <-ticker.C:
-				wx, wy := runtime.WindowGetPosition(a.ctx)
+				a.mu.Lock()
+				enabled := a.followCursor
+				a.mu.Unlock()
+				mouseDown := isLeftMouseDown()
+
+				if !dragging && !mouseDown && !enabled {
+					if looking {
+						looking = false
+						runtime.EventsEmit(a.ctx, "pet:look", map[string]interface{}{"active": false})
+					}
+					continue
+				}
+
+				wx, wy, ww, wh := getWinBounds()
 				if wx != lastWinX || wy != lastWinY {
 					lastWinX, lastWinY = wx, wy
 					lastWinMoveAt = time.Now()
-					if !dragging && isLeftMouseDown() {
+					if !dragging && mouseDown {
 						if cx, cy, ok := getCursorPos(); ok {
-							ww, wh := runtime.WindowGetSize(a.ctx)
 							if cx >= wx-20 && cx <= wx+ww+20 && cy >= wy-20 && cy <= wy+wh+20 {
 								dragging = true
 								looking = false
@@ -219,7 +248,7 @@ func (a *App) startCursorTracker() {
 							}
 						}
 					}
-				} else if dragging && !isLeftMouseDown() && time.Since(lastWinMoveAt) > 150*time.Millisecond {
+				} else if dragging && !mouseDown && time.Since(lastWinMoveAt) > 150*time.Millisecond {
 					dragging = false
 					runtime.EventsEmit(a.ctx, "pet:drag", map[string]interface{}{"dragging": false})
 					a.SavePosition()
@@ -229,9 +258,6 @@ func (a *App) startCursorTracker() {
 					continue
 				}
 
-				a.mu.Lock()
-				enabled := a.followCursor
-				a.mu.Unlock()
 				if !enabled {
 					if looking {
 						looking = false
@@ -250,7 +276,6 @@ func (a *App) startCursorTracker() {
 					lastMoveAt = time.Now()
 					looking = true
 
-					ww, wh := runtime.WindowGetSize(a.ctx)
 					dx := cx - (wx + ww/2)
 					dy := cy - (wy + wh/2)
 					runtime.EventsEmit(a.ctx, "pet:look", map[string]interface{}{
@@ -325,12 +350,15 @@ func (a *App) shutdown(ctx context.Context) {
 	}
 	if a.mode == "pet" {
 		if a.ctx != nil {
-			x, y := runtime.WindowGetPosition(a.ctx)
-			if x >= 0 && y >= 0 {
-				cfg := a.readConfig()
-				cfg.Position = Position{X: x, Y: y}
-				_ = a.writeConfig(cfg)
+			var x, y int
+			if left, top, _, _, ok := getWindowRectAbsolute("Agy Pet"); ok {
+				x, y = left, top
+			} else {
+				x, y = runtime.WindowGetPosition(a.ctx)
 			}
+			cfg := a.readConfig()
+			cfg.Position = Position{X: x, Y: y}
+			_ = a.writeConfig(cfg)
 		}
 		_ = os.Remove(filepath.Join(a.dataDir, "overlay.pid"))
 	}
@@ -379,7 +407,7 @@ func (a *App) startWatcher() {
 					return
 				}
 				base := filepath.Base(ev.Name)
-				if base != "state.json" && base != "config.json" && !strings.HasSuffix(base, ".json") {
+				if base != "state.json" && base != "config.json" {
 					continue
 				}
 				if timer != nil {
@@ -674,15 +702,42 @@ func (a *App) loadAllPets() []PetManifest {
 	return list
 }
 
+func (a *App) encodeFileDataURLCached(filePath string) string {
+	info, err := os.Stat(filePath)
+	if err != nil {
+		return ""
+	}
+	modTime := info.ModTime().UnixNano()
+	size := info.Size()
+
+	a.cacheMu.RLock()
+	if entry, ok := a.dataURLCache[filePath]; ok && entry.modTime == modTime && entry.size == size {
+		a.cacheMu.RUnlock()
+		return entry.url
+	}
+	a.cacheMu.RUnlock()
+
+	url := encodeFileDataURL(filePath)
+	if url != "" {
+		a.cacheMu.Lock()
+		if a.dataURLCache == nil {
+			a.dataURLCache = make(map[string]cachedDataURL)
+		}
+		a.dataURLCache[filePath] = cachedDataURL{modTime: modTime, size: size, url: url}
+		a.cacheMu.Unlock()
+	}
+	return url
+}
+
 func (a *App) hydratePet(p PetManifest) *PetManifest {
 	copyPet := p
 	if copyPet.Mode == "single" && copyPet.Image != "" {
-		copyPet.ImageURL = encodeFileDataURL(filepath.Join(copyPet.Dir, copyPet.Image))
+		copyPet.ImageURL = a.encodeFileDataURLCached(filepath.Join(copyPet.Dir, copyPet.Image))
 	}
 	if len(copyPet.States) > 0 {
 		hydrated := map[string]SpriteStateSpec{}
 		for k, spec := range copyPet.States {
-			spec.DataURL = encodeFileDataURL(filepath.Join(copyPet.Dir, spec.Sprite))
+			spec.DataURL = a.encodeFileDataURLCached(filepath.Join(copyPet.Dir, spec.Sprite))
 			hydrated[k] = spec
 		}
 		copyPet.States = hydrated
@@ -696,27 +751,30 @@ func (a *App) GetSnapshot() Snapshot {
 	eff := computeEffective(st, cfg, time.Now().UnixMilli())
 	allPets := a.loadAllPets()
 
+	includeSummaries := a.mode != "pet"
 	var summaries []PetSummary
 	var active *PetManifest
 	for _, p := range allPets {
-		thumb := ""
-		thumbFrames := 1
-		if p.Mode == "single" && p.Image != "" {
-			thumb = encodeFileDataURL(filepath.Join(p.Dir, p.Image))
-		} else if spec, ok := p.States["idle"]; ok {
-			thumb = encodeFileDataURL(filepath.Join(p.Dir, spec.Sprite))
-			if spec.Frames > 1 {
-				thumbFrames = spec.Frames
+		if includeSummaries {
+			thumb := ""
+			thumbFrames := 1
+			if p.Mode == "single" && p.Image != "" {
+				thumb = a.encodeFileDataURLCached(filepath.Join(p.Dir, p.Image))
+			} else if spec, ok := p.States["idle"]; ok {
+				thumb = a.encodeFileDataURLCached(filepath.Join(p.Dir, spec.Sprite))
+				if spec.Frames > 1 {
+					thumbFrames = spec.Frames
+				}
 			}
+			summaries = append(summaries, PetSummary{
+				ID:          p.ID,
+				Name:        p.Name,
+				Mode:        p.Mode,
+				Source:      p.Source,
+				ThumbURL:    thumb,
+				ThumbFrames: thumbFrames,
+			})
 		}
-		summaries = append(summaries, PetSummary{
-			ID:          p.ID,
-			Name:        p.Name,
-			Mode:        p.Mode,
-			Source:      p.Source,
-			ThumbURL:    thumb,
-			ThumbFrames: thumbFrames,
-		})
 		if p.ID == cfg.PetID {
 			active = a.hydratePet(p)
 		}

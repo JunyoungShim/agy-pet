@@ -270,6 +270,9 @@ let ambientTimer = null;
 let frameIndex = 0;
 let lastDrawW = 64;
 let lastDrawH = 64;
+let lastWinW = 0;
+let lastWinH = 0;
+let lastSpriteKey = '';
 let pendingUpload = null;
 let downPos = null;
 let isLookingAtCursor = false;
@@ -331,7 +334,12 @@ function syncPetWindowBounds() {
     w = Math.max(lastDrawW + 16, 210);
     h = lastDrawH + 42;
   }
-  goApi()?.ResizeAnchored(Math.round(w), Math.round(h));
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  if (rw === lastWinW && rh === lastWinH) return;
+  lastWinW = rw;
+  lastWinH = rh;
+  goApi()?.ResizeAnchored(rw, rh);
 }
 
 function stopAnimation() {
@@ -425,6 +433,9 @@ function renderPet(snap) {
 
   syncPetWindowBounds();
   if (isDraggingPet) return;
+  const nextSpriteKey = `${pet.id}|${pet.mode}|${stateName}|${drawW}x${drawH}`;
+  if (nextSpriteKey === lastSpriteKey && !isLookingAtCursor) return;
+  lastSpriteKey = nextSpriteKey;
   stopAnimation();
   stopAmbient();
   isLookingAtCursor = false;
@@ -528,6 +539,7 @@ function applyPetDrag(ev) {
     if (!isDraggingPet) return;
     isDraggingPet = false;
     petWrapEl.classList.remove('dragging');
+    lastSpriteKey = '';
     renderPet(currentSnap);
   }
 }
