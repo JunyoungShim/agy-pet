@@ -40,17 +40,47 @@ func TestDetectSpriteGridAndMapping(t *testing.T) {
 	}
 
 	mapping := mapRowsToStates(rows)
-	for _, st := range []string{"idle", "working", "needs_input", "success", "error", "sleeping"} {
-		if _, ok := mapping[st]; !ok {
+	want := map[string]int{
+		"idle":        0,
+		"walk_left":   1,
+		"walk_right":  2,
+		"drag":        3,
+		"success":     4,
+		"look":        5,
+		"working":     6,
+		"needs_input": 7,
+		"error":       7,
+		"sleeping":    8,
+	}
+	for st, wantRow := range want {
+		spec, ok := mapping[st]
+		if !ok {
 			t.Fatalf("missing state mapping for %s", st)
 		}
-	}
-	if mapping["idle"].RowIdx != 0 || mapping["sleeping"].RowIdx != 8 {
-		t.Fatalf("unexpected mapping: %+v", mapping)
+		if spec.RowIdx != wantRow {
+			t.Fatalf("state %s: expected row %d, got %d", st, wantRow, spec.RowIdx)
+		}
 	}
 
 	stripBytes, err := buildRowStripPNG(img, rows[0].Frames, 48, 48)
 	if err != nil || len(stripBytes) == 0 {
 		t.Fatalf("failed to build row strip PNG: %v", err)
+	}
+}
+
+func TestDetectAgyArchTemplatePNG(t *testing.T) {
+	img, err := decodeImageFile("../assets/templates/agy-arch-template.png")
+	if err != nil {
+		t.Fatalf("failed to decode template PNG: %v", err)
+	}
+	rows := detectSpriteGrid(img)
+	if len(rows) != 9 {
+		t.Fatalf("expected 9 rows in agy-arch-template.png, got %d", len(rows))
+	}
+	wantCounts := []int{4, 4, 4, 4, 4, 6, 4, 4, 4}
+	for i, want := range wantCounts {
+		if len(rows[i].Frames) != want {
+			t.Fatalf("template row %d: expected %d frames, got %d", i, want, len(rows[i].Frames))
+		}
 	}
 }

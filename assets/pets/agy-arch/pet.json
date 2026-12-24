@@ -1,0 +1,65 @@
+{
+  "id": "agy-arch",
+  "name": "Agy Arch",
+  "mode": "spritesheet",
+  "frameWidth": 32,
+  "frameHeight": 32,
+  "states": {
+    "idle": {
+      "sprite": "idle.png",
+      "frames": 4,
+      "fps": 3
+    },
+    "walk_left": {
+      "sprite": "walk_left.png",
+      "frames": 4,
+      "fps": 6
+    },
+    "walk_right": {
+      "sprite": "walk_right.png",
+      "frames": 4,
+      "fps": 6
+    },
+    "drag": {
+      "sprite": "drag.png",
+      "frames": 4,
+      "fps": 8
+    },
+    "success": {
+      "sprite": "success.png",
+      "frames": 4,
+      "fps": 6
+    },
+    "look": {
+      "sprite": "look.png",
+      "frames": 6,
+      "fps": 4
+    },
+    "working": {
+      "sprite": "working.png",
+      "frames": 4,
+      "fps": 6
+    },
+    "needs_input": {
+      "sprite": "needs_input.png",
+      "frames": 4,
+      "fps": 6
+    },
+    "error": {
+      "sprite": "error.png",
+      "frames": 4,
+      "fps": 6
+    },
+    "sleeping": {
+      "sprite": "sleeping.png",
+      "frames": 4,
+      "fps": 2
+    }
+  },
+  "idleMotions": [
+    "idle",
+    "walk_left",
+    "walk_right",
+    "success"
+  ]
+}

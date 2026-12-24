@@ -132,17 +132,17 @@ test('computeEffectiveState prioritizes needs_input > error > working > success 
   assert.equal(eff3.state, 'sleeping');
 });
 
-test('listPets returns 3 built-ins and addCustomPet registers custom single-image pet', () => {
+test('listPets returns 4 built-ins and addCustomPet registers custom single-image pet', () => {
   const dataDir = makeTempDir();
   try {
     const builtins = listPets(ROOT, dataDir);
-    assert.equal(builtins.length, 3);
+    assert.equal(builtins.length, 4);
     assert.deepEqual(
       builtins.map((p) => p.id).sort(),
-      ['pixel-bot', 'pixel-cat', 'pixel-slime']
+      ['agy-arch', 'pixel-bot', 'pixel-cat', 'pixel-slime']
     );
 
-    const samplePng = path.join(ROOT, 'assets', 'pets', 'pixel-bot', 'idle.png');
+    const samplePng = path.join(ROOT, 'assets', 'pets', 'agy-arch', 'idle.png');
     const created = addCustomPet({
       dataDir,
       id: 'My Custom Dog!',
@@ -155,7 +155,7 @@ test('listPets returns 3 built-ins and addCustomPet registers custom single-imag
     assert.equal(created.id, 'my-custom-dog');
 
     const all = listPets(ROOT, dataDir);
-    assert.equal(all.length, 4);
+    assert.equal(all.length, 5);
     assert.equal(all.find((p) => p.id === 'my-custom-dog')?.source, 'custom');
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });
@@ -217,7 +217,7 @@ test('server/mcp.mjs handles initialize, tools/list, pet_list, pet_select', asyn
     );
 
     const listData = JSON.parse(responses[2].result.content[0].text);
-    assert.equal(listData.pets.length, 3);
+    assert.equal(listData.pets.length, 4);
 
     const selectData = JSON.parse(responses[3].result.content[0].text);
     assert.equal(selectData.selected, 'pixel-cat');

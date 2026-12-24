@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 export const DEFAULT_CONFIG = {
-  petId: 'pixel-bot',
+  petId: 'agy-arch',
   visible: true,
   autoLaunch: true,
   alwaysOnTop: true,

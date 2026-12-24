@@ -17,8 +17,9 @@ Like Codex / ChatGPT Pets, it displays real-time agent activity on a transparent
   - Hooks (`hooks/hook.mjs`): Zero external dependencies, exits immediately (0 MB resident memory)
   - Overlay (`overlay/`): Native OS WebView via Wails v2 + `fsnotify` event-driven updates (~0% idle CPU)
 - **Built-in & Custom Pets**:
-  - 3 built-in pixel pets: `pixel-bot` (Agy Bot), `pixel-cat` (Agy Cat), `pixel-slime` (Agy Slime)
+  - 4 built-in pixel pets: **`agy-arch` (Agy Arch, flagship default matching the plugin logo)**, `pixel-bot` (Agy Bot), `pixel-cat` (Agy Cat), `pixel-slime` (Agy Slime)
   - Upload a single transparent PNG or a multi-row sprite sheet (auto-sliced & mapped to states)
+  - Official 9-row reference template PNG: [`assets/templates/agy-arch-template.png`](assets/templates/agy-arch-template.png) — see the [Custom Pet Guide](docs/custom-pet-guide.md) (with ready-to-copy AI prompts)
   - Interactive cursor-look & drag-dangle animations, real-time scale slider (`50%–300%`)
 - **Multi-Language & Theme**:
   - Header language switcher: **Auto / 한국어 / English / 日本語 / 中文**
@@ -53,6 +54,14 @@ Installed to: `~/.gemini/config/plugins/agy-pet/`
 - **Automatic Launch**: Enable **Agy Pet** in Antigravity's **Plugins** manager — the pet appears automatically with zero token usage, and closes when disabled or when Antigravity exits.
 - **Stats & Settings**: Click or right-click the pet to open the menu (`Stats` / `Settings`).
 - **Chat Commands (~14 tokens)**: Ask *"List available pets"*, *"Switch to pixel-cat"*, or *"Add a custom pet"* (powered by only 3 lazy-loaded MCP tools: `pet_list`, `pet_select`, `pet_add_custom`).
+
+## Custom Pet Reference Template
+
+Use our flagship **Agy Arch** 9-row template as a visual reference or upload it directly in Settings:
+
+![Agy Arch 9-Row Template](assets/templates/agy-arch-template.png)
+
+Full row standard (`idle`, `walk_left`, `walk_right`, `drag`, `success`, `look`, `working`, `needs_input`, `sleeping`) and copy-paste AI prompts are in [docs/custom-pet-guide.md](docs/custom-pet-guide.md).
 
 ## Building from Source (Optional)
 

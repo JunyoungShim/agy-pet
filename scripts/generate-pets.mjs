@@ -387,6 +387,299 @@ function drawSlimeFrame(s, f, state) {
   }
 }
 
+// --- 4. Flagship Pet: Agy Arch (matches assets/logo.svg) ---
+const ARCH_PALETTE = {
+  h: [120, 174, 255, 255], // #78AEFF highlight
+  b: [79, 143, 247, 255],  // #4F8FF7 body
+  d: [47, 95, 196, 255],   // #2F5FC4 shade
+  e: [15, 23, 42, 255],    // #0F172A eyes
+};
+
+// Exact 16x16 logo rows (scaled 2x onto 32x32 grid)
+const ARCH_BASE_ROWS = [
+  '................',
+  '................',
+  '......hhhh......',
+  '.....hbbbbh.....',
+  '....hbbbbbbh....',
+  '....bbebbebb....',
+  '...bbbebbebbb...',
+  '...bbbbbbbbbb...',
+  '..bbbbddddbbbb..',
+  '..bbbdd..ddbbb..',
+  '..bbb......bbb..',
+  '.bbb........bbb.',
+  '.ddd........ddd.',
+  '................',
+  '................',
+  '................',
+];
+
+function drawArchFrame(s, f, state) {
+  let ox = 0;
+  let oy = 0;
+  let eyeDx = 0;
+  let eyeDy = 0;
+  let eyeMode = 'normal';
+  let legShift = 0;
+
+  if (state === 'idle') {
+    oy = f === 1 || f === 2 ? -1 : 0;
+    if (f === 3) eyeMode = 'blink';
+  } else if (state === 'walk_left') {
+    ox = f % 2 === 0 ? -1 : -2;
+    oy = f % 2 === 0 ? 0 : -1;
+    eyeDx = -1;
+    legShift = f % 2 === 0 ? -1 : 1;
+  } else if (state === 'walk_right') {
+    ox = f % 2 === 0 ? 1 : 2;
+    oy = f % 2 === 0 ? 0 : -1;
+    eyeDx = 1;
+    legShift = f % 2 === 0 ? 1 : -1;
+  } else if (state === 'drag') {
+    oy = f % 2 === 0 ? -2 : -1;
+    eyeMode = 'wide';
+    legShift = f % 2 === 0 ? -2 : 2;
+  } else if (state === 'success') {
+    oy = f === 1 ? -3 : f === 2 ? -2 : 0;
+    eyeMode = 'happy';
+  } else if (state === 'look') {
+    // 0: center, 1: far-left, 2: up-left, 3: slight-left, 4: slight-right, 5: far-right
+    const gaze = [
+      [0, 0],
+      [-2, 0],
+      [-1, -1],
+      [-1, 0],
+      [1, 0],
+      [2, 0],
+    ][f % 6];
+    eyeDx = gaze[0];
+    eyeDy = gaze[1];
+  } else if (state === 'working') {
+    oy = f % 2 === 0 ? 0 : -1;
+    eyeDy = 1;
+  } else if (state === 'needs_input') {
+    oy = f % 2 === 0 ? -2 : 0;
+    eyeMode = 'wide';
+  } else if (state === 'error') {
+    ox = f % 2 === 0 ? -1 : 1;
+    eyeMode = 'error';
+  } else if (state === 'sleeping') {
+    oy = f % 2 === 0 ? 2 : 3;
+    eyeMode = 'blink';
+  }
+
+  // Soft ground shadow (kept small for floating feel)
+  const shadowW = oy < -1 ? 14 : oy > 1 ? 20 : 16;
+  const shadowX = Math.floor((32 - shadowW) / 2) + (state === 'walk_left' ? -1 : state === 'walk_right' ? 1 : 0);
+  if (state !== 'drag') {
+    s.fillRect(f, shadowX, 28, shadowW, 2, C.shadow);
+  }
+
+  // Draw body (skipping base eye pixels so we can place dynamic eyes cleanly)
+  for (let y = 0; y < 16; y++) {
+    const row = ARCH_BASE_ROWS[y];
+    for (let x = 0; x < 16; x++) {
+      let ch = row[x];
+      if (ch === '.') continue;
+      if (ch === 'e') ch = 'b';
+      const color = ARCH_PALETTE[ch];
+      if (!color) continue;
+
+      let px = x * 2 + ox;
+      let py = y * 2 + oy;
+
+      // Subtle alternating leg offset for walk & drag
+      if (y >= 11 && legShift !== 0) {
+        const isLeftLeg = x < 8;
+        if (state === 'drag') {
+          py += isLeftLeg ? (legShift > 0 ? 1 : -1) : (legShift > 0 ? -1 : 1);
+          px += isLeftLeg ? (legShift > 0 ? -1 : 1) : (legShift > 0 ? 1 : -1);
+        } else {
+          px += isLeftLeg ? legShift : -legShift;
+        }
+      }
+
+      // Slight squat on sleeping
+      if (state === 'sleeping' && y < 6) {
+        py += 1;
+      }
+
+      s.fillRect(f, px, py, 2, 2, color);
+    }
+  }
+
+  // Eyes (base centers at x=12 and x=18, y=10..13)
+  const lx = 12 + ox + eyeDx;
+  const rx = 18 + ox + eyeDx;
+  const ey = 10 + oy + eyeDy + (state === 'sleeping' ? 1 : 0);
+
+  if (eyeMode === 'blink') {
+    s.fillRect(f, lx, ey + 2, 2, 1, ARCH_PALETTE.e);
+    s.fillRect(f, rx, ey + 2, 2, 1, ARCH_PALETTE.e);
+  } else if (eyeMode === 'wide') {
+    s.fillRect(f, lx, ey - 1, 2, 4, ARCH_PALETTE.e);
+    s.fillRect(f, rx, ey - 1, 2, 4, ARCH_PALETTE.e);
+    s.setPx(f, lx, ey - 1, C.white);
+    s.setPx(f, rx, ey - 1, C.white);
+  } else if (eyeMode === 'happy') {
+    s.fillRect(f, lx - 1, ey + 1, 1, 1, ARCH_PALETTE.e);
+    s.fillRect(f, lx, ey, 2, 1, ARCH_PALETTE.e);
+    s.fillRect(f, lx + 2, ey + 1, 1, 1, ARCH_PALETTE.e);
+    s.fillRect(f, rx - 1, ey + 1, 1, 1, ARCH_PALETTE.e);
+    s.fillRect(f, rx, ey, 2, 1, ARCH_PALETTE.e);
+    s.fillRect(f, rx + 2, ey + 1, 1, 1, ARCH_PALETTE.e);
+  } else if (eyeMode === 'error') {
+    s.setPx(f, lx, ey, ARCH_PALETTE.e);
+    s.setPx(f, lx + 2, ey, ARCH_PALETTE.e);
+    s.setPx(f, lx + 1, ey + 1, ARCH_PALETTE.e);
+    s.setPx(f, lx, ey + 2, ARCH_PALETTE.e);
+    s.setPx(f, lx + 2, ey + 2, ARCH_PALETTE.e);
+    s.setPx(f, rx, ey, ARCH_PALETTE.e);
+    s.setPx(f, rx + 2, ey, ARCH_PALETTE.e);
+    s.setPx(f, rx + 1, ey + 1, ARCH_PALETTE.e);
+    s.setPx(f, rx, ey + 2, ARCH_PALETTE.e);
+    s.setPx(f, rx + 2, ey + 2, ARCH_PALETTE.e);
+  } else {
+    s.fillRect(f, lx, ey, 2, 4, ARCH_PALETTE.e);
+    s.fillRect(f, rx, ey, 2, 4, ARCH_PALETTE.e);
+  }
+
+  // Minimal state accent pixels
+  if (state === 'working') {
+    const sy = f % 2 === 0 ? 3 : 2;
+    s.fillRect(f, 24, sy, 2, 2, C.cyan);
+    s.fillRect(f, 27, sy + 2, 1, 1, C.cyan);
+  } else if (state === 'success') {
+    const sy = f % 2 === 0 ? 2 : 1;
+    s.fillRect(f, 25, sy + 1, 3, 1, C.green);
+    s.fillRect(f, 26, sy, 1, 3, C.green);
+  } else if (state === 'needs_input') {
+    const ay = f % 2 === 0 ? 1 : 0;
+    s.fillRect(f, 26, ay, 2, 4, C.amber);
+    s.fillRect(f, 26, ay + 5, 2, 2, C.amber);
+  } else if (state === 'error') {
+    s.fillRect(f, 26, 2, 2, 4, C.red);
+    s.fillRect(f, 26, 7, 2, 2, C.red);
+  } else if (state === 'sleeping') {
+    const zy = f % 2 === 0 ? 4 : 2;
+    s.fillRect(f, 24, zy, 3, 1, C.indigo);
+    s.setPx(f, 25, zy + 1, C.indigo);
+    s.fillRect(f, 24, zy + 2, 3, 1, C.indigo);
+  }
+}
+
+const ARCH_STATES = {
+  idle: { frames: 4, fps: 3 },
+  walk_left: { frames: 4, fps: 6 },
+  walk_right: { frames: 4, fps: 6 },
+  drag: { frames: 4, fps: 8 },
+  success: { frames: 4, fps: 6 },
+  look: { frames: 6, fps: 4 },
+  working: { frames: 4, fps: 6 },
+  needs_input: { frames: 4, fps: 6 },
+  error: { frames: 4, fps: 6 },
+  sleeping: { frames: 4, fps: 2 },
+};
+
+const TEMPLATE_ROW_ORDER = [
+  'idle',
+  'walk_left',
+  'walk_right',
+  'drag',
+  'success',
+  'look',
+  'working',
+  'needs_input',
+  'sleeping',
+];
+
+function generateAgyArchAndTemplate() {
+  const petDir = path.join(PETS_DIR, 'agy-arch');
+  fs.mkdirSync(petDir, { recursive: true });
+
+  const manifestStates = {};
+  const stateSheets = {};
+
+  for (const [stateName, cfg] of Object.entries(ARCH_STATES)) {
+    const sheet = createSheet(cfg.frames, 32, 32);
+    for (let f = 0; f < cfg.frames; f++) {
+      drawArchFrame(sheet, f, stateName);
+    }
+    stateSheets[stateName] = { sheet, frames: cfg.frames };
+    const filename = `${stateName}.png`;
+    fs.writeFileSync(
+      path.join(petDir, filename),
+      encodePng(sheet.width, sheet.height, sheet.rgba)
+    );
+    manifestStates[stateName] = {
+      sprite: filename,
+      frames: cfg.frames,
+      fps: cfg.fps,
+    };
+  }
+
+  const manifest = {
+    id: 'agy-arch',
+    name: 'Agy Arch',
+    mode: 'spritesheet',
+    frameWidth: 32,
+    frameHeight: 32,
+    states: manifestStates,
+    idleMotions: ['idle', 'walk_left', 'walk_right', 'success'],
+  };
+  fs.writeFileSync(
+    path.join(petDir, 'pet.json'),
+    JSON.stringify(manifest, null, 2) + '\n'
+  );
+  console.log(`Generated agy-arch (${Object.keys(ARCH_STATES).length} states)`);
+
+  // Build combined 9-row reference template PNG (2x nearest-neighbor = 64x64 per frame, 16px gaps)
+  const scale = 2;
+  const fw = 32 * scale;
+  const fh = 32 * scale;
+  const gapX = 16;
+  const gapY = 16;
+  const pad = 16;
+  const maxFrames = Math.max(...TEMPLATE_ROW_ORDER.map((k) => stateSheets[k].frames));
+  const outW = pad * 2 + maxFrames * fw + (maxFrames - 1) * gapX;
+  const outH = pad * 2 + TEMPLATE_ROW_ORDER.length * fh + (TEMPLATE_ROW_ORDER.length - 1) * gapY;
+  const outRgba = Buffer.alloc(outW * outH * 4, 0);
+
+  for (let r = 0; r < TEMPLATE_ROW_ORDER.length; r++) {
+    const { sheet, frames } = stateSheets[TEMPLATE_ROW_ORDER[r]];
+    const dstRowY = pad + r * (fh + gapY);
+    for (let f = 0; f < frames; f++) {
+      const dstFrameX = pad + f * (fw + gapX);
+      for (let sy = 0; sy < 32; sy++) {
+        for (let sx = 0; sx < 32; sx++) {
+          const srcIdx = (sy * sheet.width + (f * 32 + sx)) * 4;
+          const a = sheet.rgba[srcIdx + 3];
+          if (a === 0) continue;
+          const cr = sheet.rgba[srcIdx];
+          const cg = sheet.rgba[srcIdx + 1];
+          const cb = sheet.rgba[srcIdx + 2];
+          for (let dy = 0; dy < scale; dy++) {
+            for (let dx = 0; dx < scale; dx++) {
+              const dstIdx = ((dstRowY + sy * scale + dy) * outW + (dstFrameX + sx * scale + dx)) * 4;
+              outRgba[dstIdx] = cr;
+              outRgba[dstIdx + 1] = cg;
+              outRgba[dstIdx + 2] = cb;
+              outRgba[dstIdx + 3] = a;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const tplDir = path.join(ROOT, 'assets', 'templates');
+  fs.mkdirSync(tplDir, { recursive: true });
+  const tplPath = path.join(tplDir, 'agy-arch-template.png');
+  fs.writeFileSync(tplPath, encodePng(outW, outH, outRgba));
+  console.log(`Generated assets/templates/agy-arch-template.png (${outW}x${outH}, 9 rows)`);
+}
+
 const STATES = {
   idle: { frames: 4, fps: 2 },
   working: { frames: 4, fps: 6 },
@@ -438,3 +731,5 @@ for (const pet of PETS) {
   );
   console.log(`Generated ${pet.id} (${Object.keys(STATES).length} states)`);
 }
+
+generateAgyArchAndTemplate();

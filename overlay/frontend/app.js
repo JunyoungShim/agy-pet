@@ -466,7 +466,7 @@ function applyCursorLook(ev) {
 
   const dx = Number(ev.dx) || 0;
   const dy = Number(ev.dy) || 0;
-  const lookSpec = pet.states?.motion_5;
+  const lookSpec = pet.states?.look || pet.states?.motion_5;
 
   if (pet.mode === 'spritesheet' && lookSpec && lookSpec.dataUrl) {
     isLookingAtCursor = true;
@@ -515,6 +515,7 @@ function applyPetDrag(ev) {
 
     if (pet.mode === 'spritesheet' && pet.states) {
       const dragSpec =
+        pet.states.drag ||
         pet.states.needs_input ||
         pet.states.success ||
         pet.states.working ||

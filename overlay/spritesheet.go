@@ -193,12 +193,30 @@ func mapRowsToStates(rows []SpriteRow) map[string]stateRowSpec {
 		return idx
 	}
 
-	if n >= 9 {
+	if n >= 10 {
 		return map[string]stateRowSpec{
 			"idle":        {RowIdx: 0, FPS: 5},
-			"working":     {RowIdx: 6, FPS: 7},
-			"needs_input": {RowIdx: 3, FPS: 6},
+			"walk_left":   {RowIdx: 1, FPS: 6},
+			"walk_right":  {RowIdx: 2, FPS: 6},
+			"drag":        {RowIdx: 3, FPS: 8},
 			"success":     {RowIdx: 4, FPS: 7},
+			"look":        {RowIdx: 5, FPS: 4},
+			"working":     {RowIdx: 6, FPS: 7},
+			"needs_input": {RowIdx: 7, FPS: 6},
+			"error":       {RowIdx: 8, FPS: 6},
+			"sleeping":    {RowIdx: 9, FPS: 4},
+		}
+	}
+	if n == 9 {
+		return map[string]stateRowSpec{
+			"idle":        {RowIdx: 0, FPS: 5},
+			"walk_left":   {RowIdx: 1, FPS: 6},
+			"walk_right":  {RowIdx: 2, FPS: 6},
+			"drag":        {RowIdx: 3, FPS: 8},
+			"success":     {RowIdx: 4, FPS: 7},
+			"look":        {RowIdx: 5, FPS: 4},
+			"working":     {RowIdx: 6, FPS: 7},
+			"needs_input": {RowIdx: 7, FPS: 6},
 			"error":       {RowIdx: 7, FPS: 6},
 			"sleeping":    {RowIdx: 8, FPS: 4},
 		}
@@ -206,11 +224,14 @@ func mapRowsToStates(rows []SpriteRow) map[string]stateRowSpec {
 	if n >= 6 {
 		return map[string]stateRowSpec{
 			"idle":        {RowIdx: 0, FPS: 5},
-			"working":     {RowIdx: 1, FPS: 7},
-			"needs_input": {RowIdx: 2, FPS: 6},
-			"success":     {RowIdx: 3, FPS: 7},
-			"error":       {RowIdx: 4, FPS: 6},
-			"sleeping":    {RowIdx: 5, FPS: 4},
+			"walk_left":   {RowIdx: 1, FPS: 6},
+			"walk_right":  {RowIdx: 2, FPS: 6},
+			"drag":        {RowIdx: 3, FPS: 8},
+			"success":     {RowIdx: clamp(4), FPS: 7},
+			"working":     {RowIdx: 4, FPS: 7},
+			"needs_input": {RowIdx: 5, FPS: 6},
+			"error":       {RowIdx: 5, FPS: 6},
+			"sleeping":    {RowIdx: n - 1, FPS: 4},
 		}
 	}
 	if n >= 2 {

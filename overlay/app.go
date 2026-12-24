@@ -136,7 +136,7 @@ func NewApp(dataDir, assetsDir string, parentPID int, mode, initialTab string, a
 
 func defaultConfig() PetConfig {
 	return PetConfig{
-		PetID:         "pixel-bot",
+		PetID:         "agy-arch",
 		Visible:       true,
 		AutoLaunch:    true,
 		AlwaysOnTop:   true,
@@ -450,7 +450,7 @@ func (a *App) readConfig() PetConfig {
 		cfg.SleepAfterSec = 180
 	}
 	if cfg.PetID == "" {
-		cfg.PetID = "pixel-bot"
+		cfg.PetID = "agy-arch"
 	}
 	if cfg.Language == "" {
 		cfg.Language = "auto"
@@ -660,6 +660,14 @@ func (a *App) loadAllPets() []PetManifest {
 	sort.Slice(list, func(i, j int) bool {
 		if list[i].Source != list[j].Source {
 			return list[i].Source == "builtin"
+		}
+		if list[i].Source == "builtin" {
+			if list[i].ID == "agy-arch" {
+				return true
+			}
+			if list[j].ID == "agy-arch" {
+				return false
+			}
 		}
 		return list[i].ID < list[j].ID
 	})
@@ -964,34 +972,30 @@ func (a *App) SaveCustomPet(name, srcPath string) (Snapshot, error) {
 			}
 
 			idleMotions := []string{"idle"}
+			for _, name := range []string{"walk_left", "walk_right", "success"} {
+				if _, ok := statesMap[name]; ok {
+					idleMotions = append(idleMotions, name)
+				}
+			}
 			for idx, row := range rows {
-				if idx == 0 {
+				if idx == 0 || usedRows[idx] {
 					continue
 				}
-				if !usedRows[idx] {
-					stripBytes, stripErr := buildRowStripPNG(img, row.Frames, spritePx, spritePx)
-					if stripErr != nil {
-						continue
-					}
-					key := fmt.Sprintf("motion_%d", idx)
-					spriteFile := key + ".png"
-					if writeErr := os.WriteFile(filepath.Join(petDir, spriteFile), stripBytes, 0o644); writeErr != nil {
-						continue
-					}
-					statesMap[key] = map[string]interface{}{
-						"sprite": spriteFile,
-						"frames": len(row.Frames),
-						"fps":    6,
-					}
-					idleMotions = append(idleMotions, key)
-				} else if idx <= 5 {
-					// Also include playful action rows (needs_input/success) in ambient cycle
-					for stateName, spec := range mapping {
-						if spec.RowIdx == idx && stateName != "error" && stateName != "sleeping" {
-							idleMotions = append(idleMotions, stateName)
-						}
-					}
+				stripBytes, stripErr := buildRowStripPNG(img, row.Frames, spritePx, spritePx)
+				if stripErr != nil {
+					continue
 				}
+				key := fmt.Sprintf("motion_%d", idx)
+				spriteFile := key + ".png"
+				if writeErr := os.WriteFile(filepath.Join(petDir, spriteFile), stripBytes, 0o644); writeErr != nil {
+					continue
+				}
+				statesMap[key] = map[string]interface{}{
+					"sprite": spriteFile,
+					"frames": len(row.Frames),
+					"fps":    6,
+				}
+				idleMotions = append(idleMotions, key)
 			}
 
 			if len(statesMap) > 0 {
