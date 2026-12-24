@@ -17,7 +17,7 @@ Like Codex / ChatGPT Pets, it displays real-time agent activity on a transparent
   - Hooks (`hooks/hook.mjs`): Zero external dependencies, exits immediately (0 MB resident memory)
   - Overlay (`overlay/`): Native OS WebView via Wails v2 + `fsnotify` event-driven updates (~0% idle CPU)
 - **Built-in & Custom Pets**:
-  - 4 built-in pixel pets: **`agy-arch` (Agy Arch, flagship default matching the plugin logo)**, `pixel-bot` (Agy Bot), `pixel-cat` (Agy Cat), `pixel-slime` (Agy Slime)
+  - 4 built-in pixel pets: **`agy-arch` (Arch, flagship default matching the plugin logo)**, `pixel-bot` (Bot), `pixel-cat` (Cat), `pixel-slime` (Slime)
   - Upload a single transparent PNG or a multi-row sprite sheet (auto-sliced & mapped to states)
   - Official 9-row reference template PNG: [`assets/templates/agy-arch-template.png`](assets/templates/agy-arch-template.png) — see the [Custom Pet Guide](docs/custom-pet-guide.md) (with ready-to-copy AI prompts)
   - Interactive cursor-look & drag-dangle animations, real-time scale slider (`50%–300%`)

@@ -621,7 +621,7 @@ function generateAgyArchAndTemplate() {
 
   const manifest = {
     id: 'agy-arch',
-    name: 'Agy Arch',
+    name: 'Arch',
     mode: 'spritesheet',
     frameWidth: 32,
     frameHeight: 32,
@@ -690,9 +690,9 @@ const STATES = {
 };
 
 const PETS = [
-  { id: 'pixel-bot', name: 'Agy Bot', draw: drawBotFrame },
-  { id: 'pixel-cat', name: 'Agy Cat', draw: drawCatFrame },
-  { id: 'pixel-slime', name: 'Agy Slime', draw: drawSlimeFrame },
+  { id: 'pixel-bot', name: 'Bot', draw: drawBotFrame },
+  { id: 'pixel-cat', name: 'Cat', draw: drawCatFrame },
+  { id: 'pixel-slime', name: 'Slime', draw: drawSlimeFrame },
 ];
 
 for (const pet of PETS) {
