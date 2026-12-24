@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import {
+  ensureOverlayBinary,
+  getPrebuiltBinaryName,
+  resolveOverlayBinary,
+} from '../server/overlay.mjs';
 import {
   addCustomPet,
   computeEffectiveState,
@@ -249,5 +255,150 @@ test('hook.mjs records daily local activity stats into stats.json', () => {
     assert.equal(day.tools.edit_file, 1);
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('ensureOverlayBinary downloads via redirect, caches locally, and cleans up on error', async () => {
+  const pluginRoot = makeTempDir();
+  const dataDir = makeTempDir();
+  const expectedName = getPrebuiltBinaryName(process.platform, process.arch);
+  assert.ok(expectedName, `Expected prebuilt binary name for ${process.platform}-${process.arch}`);
+
+  const payload = Buffer.from('fake-overlay-binary-bytes-v1');
+  let downloadHits = 0;
+
+  const server = http.createServer((req, res) => {
+    if (req.url === `/releases/${expectedName}`) {
+      res.writeHead(302, { Location: `/cdn/${expectedName}` });
+      res.end();
+      return;
+    }
+    if (req.url === `/cdn/${expectedName}`) {
+      downloadHits += 1;
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+      res.end(payload);
+      return;
+    }
+    res.writeHead(404);
+    res.end('not found');
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}/releases`;
+
+  try {
+    // autoDownload: false fails cleanly without hitting network
+    const disabled = await ensureOverlayBinary(pluginRoot, dataDir, {
+      autoDownload: false,
+      releaseBaseUrl: baseUrl,
+    });
+    assert.equal(disabled.ok, false);
+    assert.equal(downloadHits, 0);
+
+    // 404 fails cleanly and leaves no temp files
+    const missing = await ensureOverlayBinary(pluginRoot, dataDir, {
+      releaseBaseUrl: `http://127.0.0.1:${port}/missing`,
+    });
+    assert.equal(missing.ok, false);
+    const leftoverFiles = fs.existsSync(path.join(pluginRoot, 'bin'))
+      ? fs.readdirSync(path.join(pluginRoot, 'bin'))
+      : [];
+    assert.equal(leftoverFiles.length, 0);
+
+    // Successful download via 302 redirect
+    const first = await ensureOverlayBinary(pluginRoot, dataDir, { releaseBaseUrl: baseUrl });
+    assert.equal(first.ok, true);
+    assert.equal(first.downloaded, true);
+    assert.equal(downloadHits, 1);
+    assert.deepEqual(fs.readFileSync(first.binary), payload);
+
+    // Second call uses cached binary without re-downloading
+    const second = await ensureOverlayBinary(pluginRoot, dataDir, { releaseBaseUrl: baseUrl });
+    assert.equal(second.ok, true);
+    assert.equal(second.downloaded, false);
+    assert.equal(second.binary, first.binary);
+    assert.equal(downloadHits, 1);
+
+    // resolveOverlayBinary also finds binaries placed in dataDir/bin
+    const altPluginRoot = makeTempDir();
+    try {
+      const dataBinDir = path.join(dataDir, 'bin');
+      fs.mkdirSync(dataBinDir, { recursive: true });
+      const dataBinPath = path.join(dataBinDir, expectedName);
+      fs.writeFileSync(dataBinPath, payload);
+      assert.equal(resolveOverlayBinary(altPluginRoot, dataDir), dataBinPath);
+    } finally {
+      fs.rmSync(altPluginRoot, { recursive: true, force: true });
+    }
+
+    // Rejects non-loopback plaintext http:// URLs
+    const insecure = await ensureOverlayBinary(makeTempDir(), makeTempDir(), {
+      releaseBaseUrl: 'http://example.com/releases',
+    });
+    assert.equal(insecure.ok, false);
+    assert.match(insecure.error, /non-loopback/i);
+
+    // Rejects oversized payloads without leaving temp files
+    const sizePluginRoot = makeTempDir();
+    const sizeDataDir = makeTempDir();
+    try {
+      const tooBig = await ensureOverlayBinary(sizePluginRoot, sizeDataDir, {
+        releaseBaseUrl: baseUrl,
+        maxBytes: 8,
+      });
+      assert.equal(tooBig.ok, false);
+      assert.match(tooBig.error, /size limit/i);
+      const leftovers = fs.existsSync(path.join(sizePluginRoot, 'bin'))
+        ? fs.readdirSync(path.join(sizePluginRoot, 'bin'))
+        : [];
+      assert.equal(leftovers.length, 0);
+    } finally {
+      fs.rmSync(sizePluginRoot, { recursive: true, force: true });
+      fs.rmSync(sizeDataDir, { recursive: true, force: true });
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(pluginRoot, { recursive: true, force: true });
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('addCustomPet rejects traversal state names and unsupported extensions', () => {
+  const dataDir = makeTempDir();
+  const tmpFilesDir = makeTempDir();
+  try {
+    const samplePng = path.join(ROOT, 'assets', 'pets', 'agy-arch', 'idle.png');
+    const badExtFile = path.join(tmpFilesDir, 'notes.txt');
+    fs.writeFileSync(badExtFile, 'not an image', 'utf8');
+
+    assert.throws(
+      () =>
+        addCustomPet({
+          dataDir,
+          id: 'bad-ext-pet',
+          name: 'Bad Ext',
+          mode: 'single',
+          imagePath: badExtFile,
+        }),
+      /Unsupported image extension/i
+    );
+
+    assert.throws(
+      () =>
+        addCustomPet({
+          dataDir,
+          id: 'traversal-pet',
+          name: 'Traversal',
+          mode: 'spritesheet',
+          states: {
+            '../evil': { sprite: samplePng, frames: 1, fps: 4 },
+          },
+        }),
+      /Invalid state name/i
+    );
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+    fs.rmSync(tmpFilesDir, { recursive: true, force: true });
   }
 });

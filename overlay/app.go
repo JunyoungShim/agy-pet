@@ -401,6 +401,9 @@ func (a *App) startWatcher() {
 		for {
 			select {
 			case <-a.stopCh:
+				if timer != nil {
+					timer.Stop()
+				}
 				return
 			case ev, ok := <-w.Events:
 				if !ok {
@@ -653,7 +656,69 @@ func scanPets(dirPath, source string) []PetManifest {
 	return out
 }
 
+const maxImageFileBytes = 25 * 1024 * 1024
+
+var validPetIDPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$`)
+
+func isValidPetID(id string) bool {
+	return id != "" && validPetIDPattern.MatchString(id)
+}
+
+func safeJoinUnder(baseDir, rel string) (string, bool) {
+	if rel == "" || filepath.IsAbs(rel) {
+		return "", false
+	}
+	absBase, err := filepath.Abs(baseDir)
+	if err != nil {
+		return "", false
+	}
+	absTarget, err := filepath.Abs(filepath.Join(absBase, rel))
+	if err != nil {
+		return "", false
+	}
+	relCheck, err := filepath.Rel(absBase, absTarget)
+	if err != nil || relCheck == "." || relCheck == ".." || strings.HasPrefix(relCheck, ".."+string(filepath.Separator)) || filepath.IsAbs(relCheck) {
+		return "", false
+	}
+	return absTarget, true
+}
+
+func isAllowedImageExt(ext string) bool {
+	switch strings.ToLower(ext) {
+	case ".png", ".webp", ".gif", ".jpg", ".jpeg":
+		return true
+	default:
+		return false
+	}
+}
+
+func atomicWriteFile(target string, data []byte, perm os.FileMode) error {
+	dir := filepath.Dir(target)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp := filepath.Join(dir, fmt.Sprintf("%s.%d.tmp", filepath.Base(target), time.Now().UnixNano()))
+	if err := os.WriteFile(tmp, data, perm); err != nil {
+		return err
+	}
+	var lastErr error
+	for attempt := 0; attempt < 5; attempt++ {
+		if err := os.Rename(tmp, target); err == nil {
+			return nil
+		} else {
+			lastErr = err
+			time.Sleep(15 * time.Millisecond)
+		}
+	}
+	_ = os.Remove(tmp)
+	return lastErr
+}
+
 func encodeFileDataURL(filePath string) string {
+	info, err := os.Stat(filePath)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxImageFileBytes {
+		return ""
+	}
 	raw, err := os.ReadFile(filePath)
 	if err != nil {
 		return ""
@@ -732,12 +797,16 @@ func (a *App) encodeFileDataURLCached(filePath string) string {
 func (a *App) hydratePet(p PetManifest) *PetManifest {
 	copyPet := p
 	if copyPet.Mode == "single" && copyPet.Image != "" {
-		copyPet.ImageURL = a.encodeFileDataURLCached(filepath.Join(copyPet.Dir, copyPet.Image))
+		if safePath, ok := safeJoinUnder(copyPet.Dir, copyPet.Image); ok {
+			copyPet.ImageURL = a.encodeFileDataURLCached(safePath)
+		}
 	}
 	if len(copyPet.States) > 0 {
 		hydrated := map[string]SpriteStateSpec{}
 		for k, spec := range copyPet.States {
-			spec.DataURL = a.encodeFileDataURLCached(filepath.Join(copyPet.Dir, spec.Sprite))
+			if safePath, ok := safeJoinUnder(copyPet.Dir, spec.Sprite); ok {
+				spec.DataURL = a.encodeFileDataURLCached(safePath)
+			}
 			hydrated[k] = spec
 		}
 		copyPet.States = hydrated
@@ -759,9 +828,13 @@ func (a *App) GetSnapshot() Snapshot {
 			thumb := ""
 			thumbFrames := 1
 			if p.Mode == "single" && p.Image != "" {
-				thumb = a.encodeFileDataURLCached(filepath.Join(p.Dir, p.Image))
+				if safePath, ok := safeJoinUnder(p.Dir, p.Image); ok {
+					thumb = a.encodeFileDataURLCached(safePath)
+				}
 			} else if spec, ok := p.States["idle"]; ok {
-				thumb = a.encodeFileDataURLCached(filepath.Join(p.Dir, spec.Sprite))
+				if safePath, ok := safeJoinUnder(p.Dir, spec.Sprite); ok {
+					thumb = a.encodeFileDataURLCached(safePath)
+				}
 				if spec.Frames > 1 {
 					thumbFrames = spec.Frames
 				}
@@ -996,7 +1069,14 @@ func (a *App) SaveCustomPet(name, srcPath string) (Snapshot, error) {
 		id = fmt.Sprintf("custom-%d", time.Now().Unix())
 	}
 
-	petDir := filepath.Join(a.dataDir, "pets", id)
+	if !isValidPetID(id) {
+		return a.GetSnapshot(), fmt.Errorf("invalid pet id: %s", id)
+	}
+	petsBaseDir := filepath.Join(a.dataDir, "pets")
+	petDir, ok := safeJoinUnder(petsBaseDir, id)
+	if !ok {
+		return a.GetSnapshot(), fmt.Errorf("invalid pet directory for id: %s", id)
+	}
 	if err := os.MkdirAll(petDir, 0o755); err != nil {
 		return a.GetSnapshot(), err
 	}
@@ -1075,6 +1155,9 @@ func (a *App) SaveCustomPet(name, srcPath string) (Snapshot, error) {
 		if ext == "" {
 			ext = ".png"
 		}
+		if !isAllowedImageExt(ext) {
+			return a.GetSnapshot(), fmt.Errorf("unsupported image format: %s", ext)
+		}
 		targetFile := "pet" + ext
 		dstPath := filepath.Join(petDir, targetFile)
 
@@ -1104,7 +1187,7 @@ func (a *App) SaveCustomPet(name, srcPath string) (Snapshot, error) {
 		}
 	}
 	raw, _ := json.MarshalIndent(manifest, "", "  ")
-	if err := os.WriteFile(filepath.Join(petDir, "pet.json"), append(raw, '\n'), 0o644); err != nil {
+	if err := atomicWriteFile(filepath.Join(petDir, "pet.json"), append(raw, '\n'), 0o644); err != nil {
 		return a.GetSnapshot(), err
 	}
 
@@ -1122,7 +1205,14 @@ func (a *App) RenameCustomPet(id, newName string) (Snapshot, error) {
 	if id == "" || trimmed == "" {
 		return a.GetSnapshot(), nil
 	}
-	manifestPath := filepath.Join(a.dataDir, "pets", id, "pet.json")
+	if !isValidPetID(id) {
+		return a.GetSnapshot(), fmt.Errorf("invalid pet id: %s", id)
+	}
+	petDir, ok := safeJoinUnder(filepath.Join(a.dataDir, "pets"), id)
+	if !ok {
+		return a.GetSnapshot(), fmt.Errorf("invalid pet directory for id: %s", id)
+	}
+	manifestPath := filepath.Join(petDir, "pet.json")
 	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
 		return a.GetSnapshot(), err
@@ -1136,7 +1226,7 @@ func (a *App) RenameCustomPet(id, newName string) (Snapshot, error) {
 	if err != nil {
 		return a.GetSnapshot(), err
 	}
-	if err := os.WriteFile(manifestPath, append(out, '\n'), 0o644); err != nil {
+	if err := atomicWriteFile(manifestPath, append(out, '\n'), 0o644); err != nil {
 		return a.GetSnapshot(), err
 	}
 	snap := a.GetSnapshot()
@@ -1148,16 +1238,35 @@ func (a *App) DeleteCustomPet(id string) (Snapshot, error) {
 	if id == "" {
 		return a.GetSnapshot(), nil
 	}
-	petDir := filepath.Join(a.dataDir, "pets", id)
-	_ = os.RemoveAll(petDir)
+	if !isValidPetID(id) {
+		return a.GetSnapshot(), fmt.Errorf("invalid pet id: %s", id)
+	}
+	petDir, ok := safeJoinUnder(filepath.Join(a.dataDir, "pets"), id)
+	if !ok {
+		return a.GetSnapshot(), fmt.Errorf("invalid pet directory for id: %s", id)
+	}
+	if err := os.RemoveAll(petDir); err != nil {
+		return a.GetSnapshot(), err
+	}
+
+	prefix := petDir + string(filepath.Separator)
+	a.cacheMu.Lock()
+	for k := range a.dataURLCache {
+		if k == petDir || strings.HasPrefix(k, prefix) {
+			delete(a.dataURLCache, k)
+		}
+	}
+	a.cacheMu.Unlock()
 
 	cfg := a.readConfig()
 	if cfg.PetID == id {
-		cfg.PetID = "pixel-bot"
+		cfg.PetID = "agy-arch"
 		_ = a.writeConfig(cfg)
 	}
 	snap := a.GetSnapshot()
-	runtime.EventsEmit(a.ctx, "pet:update", snap)
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "pet:update", snap)
+	}
 	return snap, nil
 }
 

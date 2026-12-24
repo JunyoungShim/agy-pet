@@ -5,6 +5,8 @@ Like Codex / ChatGPT Pets, it displays real-time agent activity on a transparent
 
 > Antigravity(`agy`)용 크로스 플랫폼 초경량 데스크톱 플로팅 펫 플러그인입니다.
 
+![Agy Pet Demo](assets/demo.gif)
+
 ## Key Features
 
 - **Real-time Agent Status & Context Bubbles** (`hooks.json`):
@@ -30,7 +32,21 @@ Like Codex / ChatGPT Pets, it displays real-time agent activity on a transparent
 
 ## Quick Install (Zero Build Required)
 
-Clone the repository and run the installer for your OS. If a prebuilt binary for your OS/architecture is not in `bin/`, the installer automatically downloads it from [GitHub Releases](https://github.com/JunyoungShim/agy-pet/releases/latest).
+### Option 1: 1-Line Install (Recommended, No Clone Required)
+
+Downloads the plugin and the prebuilt overlay binary for your OS/architecture from [GitHub Releases](https://github.com/JunyoungShim/agy-pet/releases/latest) directly into `~/.gemini/config/plugins/agy-pet/`.
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/JunyoungShim/agy-pet/main/scripts/install.ps1 | iex
+```
+
+**macOS / Linux:**
+```bash
+curl -fsSL https://raw.githubusercontent.com/JunyoungShim/agy-pet/main/scripts/install.sh | bash
+```
+
+### Option 2: Install from Git Clone
 
 **Windows (PowerShell):**
 ```powershell
@@ -47,12 +63,21 @@ chmod +x scripts/install.sh
 ./scripts/install.sh
 ```
 
-Installed to: `~/.gemini/config/plugins/agy-pet/`
+> **Automatic Binary Fallback:** Even if you install the plugin directly without running the install script (e.g., via `agy plugin install` or Marketplace), `agy-pet` automatically downloads the matching prebuilt overlay binary from GitHub Releases on first launch.
+
+### Security & Platform Notes
+
+- All prebuilt overlay binaries are built transparently from this repository's source via [GitHub Actions](.github/workflows/release.yml).
+- **macOS (Gatekeeper):** `install.sh` clears the quarantine attribute automatically. If macOS still warns about an unsigned binary when installed manually, run:
+  ```bash
+  xattr -dr com.apple.quarantine ~/.gemini/config/plugins/agy-pet/bin/
+  ```
+- **Windows (SmartScreen):** If Windows Defender SmartScreen prompts on first launch, click **More info** → **Run anyway**.
 
 ## Usage
 
 - **Automatic Launch**: Enable **Agy Pet** in Antigravity's **Plugins** manager — the pet appears automatically with zero token usage, and closes when disabled or when Antigravity exits.
-- **Stats & Settings**: Click or right-click the pet to open the menu (`Stats` / `Settings`).
+- **Stats & Settings**: Double-click or right-click the pet to open the **Stats / Settings** panel (single-click triggers a playful motion when idle).
 - **Chat Commands (~14 tokens)**: Ask *"List available pets"*, *"Switch to pixel-cat"*, or *"Add a custom pet"* (powered by only 3 lazy-loaded MCP tools: `pet_list`, `pet_select`, `pet_add_custom`).
 
 ## Custom Pet Reference Template

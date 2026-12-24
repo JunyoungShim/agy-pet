@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { launchOverlay, stopOverlay } from './overlay.mjs';
+import { launchOverlayWithFallback, stopOverlay } from './overlay.mjs';
 import {
   addCustomPet,
   ensureDir,
@@ -50,7 +50,10 @@ function startReloadWatcher() {
       clearTimeout(reloadDebounce);
       reloadDebounce = setTimeout(() => {
         if (ownsOverlay) {
-          launchOverlay(PLUGIN_ROOT, DATA_DIR, { parentPid: process.pid });
+          void launchOverlayWithFallback(PLUGIN_ROOT, DATA_DIR, {
+            parentPid: process.pid,
+            shouldLaunch: () => ownsOverlay,
+          }).catch(() => {});
         }
       }, 200);
     });
@@ -107,7 +110,7 @@ const TOOLS = [
   },
   {
     name: 'pet_select',
-    description: 'Switch the active pet by ID (e.g., pixel-bot, pixel-cat, pixel-slime, or custom ID).',
+    description: 'Switch the active pet by ID (e.g., agy-arch, pixel-bot, pixel-cat, pixel-slime, or custom ID).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -222,8 +225,11 @@ function handleMessage(msg) {
         writeMcpPid();
         startReloadWatcher();
         writeConfig(DATA_DIR, { visible: true });
-        launchOverlay(PLUGIN_ROOT, DATA_DIR, { parentPid: process.pid });
         ownsOverlay = true;
+        void launchOverlayWithFallback(PLUGIN_ROOT, DATA_DIR, {
+          parentPid: process.pid,
+          shouldLaunch: () => ownsOverlay,
+        }).catch(() => {});
       }
       send({
         jsonrpc: '2.0',

@@ -1,10 +1,45 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO="JunyoungShim/agy-pet"
+REF="${AGY_PET_REF:-main}"
 TARGET="${HOME}/.gemini/config/plugins/agy-pet"
 DATA_DIR="${HOME}/.gemini/config/plugin-data/agy-pet"
 BIN_LINK_DIR="${HOME}/.local/bin"
+
+TMP_DIR=""
+cleanup() {
+  if [ -n "${TMP_DIR}" ] && [ -d "${TMP_DIR}" ]; then
+    rm -rf "${TMP_DIR}"
+  fi
+}
+trap cleanup EXIT
+
+ROOT=""
+SCRIPT_SOURCE="${BASH_SOURCE[0]:-}"
+if [ -n "${SCRIPT_SOURCE}" ] && [ -f "${SCRIPT_SOURCE}" ]; then
+  CANDIDATE_ROOT="$(cd "$(dirname "${SCRIPT_SOURCE}")/.." && pwd)"
+  if [ -f "${CANDIDATE_ROOT}/plugin.json" ]; then
+    ROOT="${CANDIDATE_ROOT}"
+  fi
+fi
+
+if [ -z "${ROOT}" ]; then
+  TMP_DIR="$(mktemp -d)"
+  ARCHIVE_URL="https://github.com/${REPO}/archive/refs/heads/${REF}.tar.gz"
+  echo "Downloading agy-pet source (${REF}) from GitHub ..."
+  curl -fsSL "${ARCHIVE_URL}" | tar -xz -C "${TMP_DIR}"
+  for dir in "${TMP_DIR}"/*; do
+    if [ -f "${dir}/plugin.json" ]; then
+      ROOT="${dir}"
+      break
+    fi
+  done
+  if [ -z "${ROOT}" ]; then
+    echo "Error: Could not find plugin.json inside downloaded archive." >&2
+    exit 1
+  fi
+fi
 
 echo "Installing agy-pet to ${TARGET} ..."
 pkill -f "agy-pet-overlay" >/dev/null 2>&1 || true
@@ -40,9 +75,12 @@ if [ -n "${PLATFORM}" ] && [ -n "${ARCH}" ]; then
   BIN_NAME="agy-pet-overlay-${PLATFORM}-${ARCH}"
   BIN_PATH="${TARGET}/bin/${BIN_NAME}"
   if [ ! -f "${BIN_PATH}" ]; then
-    RELEASE_URL="https://github.com/JunyoungShim/agy-pet/releases/latest/download/${BIN_NAME}"
+    RELEASE_URL="https://github.com/${REPO}/releases/latest/download/${BIN_NAME}"
     echo "Downloading prebuilt overlay (${BIN_NAME}) from GitHub Releases ..."
     curl -fsSL "${RELEASE_URL}" -o "${BIN_PATH}"
+  fi
+  if [ "${PLATFORM}" = "darwin" ] && command -v xattr >/dev/null 2>&1; then
+    xattr -d com.apple.quarantine "${BIN_PATH}" 2>/dev/null || true
   fi
 fi
 chmod +x "${TARGET}/bin/agy-pet-overlay-"* 2>/dev/null || true

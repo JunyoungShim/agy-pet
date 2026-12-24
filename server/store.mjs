@@ -48,6 +48,21 @@ export function ensureDir(dirPath) {
   fs.mkdirSync(dirPath, { recursive: true });
 }
 
+const ALLOWED_IMAGE_EXTS = new Set(['.png', '.webp', '.gif', '.jpg', '.jpeg']);
+const STATE_NAME_RE = /^[a-z0-9_]+$/;
+const SLEEP_BUFFER = new Int32Array(new SharedArrayBuffer(4));
+
+function sleepSyncMs(ms) {
+  try {
+    Atomics.wait(SLEEP_BUFFER, 0, 0, ms);
+  } catch {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      // fallback wait
+    }
+  }
+}
+
 /**
  * Atomically write JSON to disk with brief Windows file-lock retry.
  */
@@ -64,11 +79,7 @@ export function atomicWriteJson(filePath, data) {
       return;
     } catch (err) {
       lastErr = err;
-      // Brief busy-wait only on transient Windows EPERM/EBUSY lock
-      const start = Date.now();
-      while (Date.now() - start < 15) {
-        // spin briefly
-      }
+      sleepSyncMs(15);
     }
   }
   try {
@@ -369,7 +380,10 @@ export function addCustomPet({
     if (!imagePath || !fs.existsSync(imagePath)) {
       throw new Error(`Image file not found: ${imagePath}`);
     }
-    const ext = path.extname(imagePath) || '.png';
+    const ext = (path.extname(imagePath) || '.png').toLowerCase();
+    if (!ALLOWED_IMAGE_EXTS.has(ext)) {
+      throw new Error(`Unsupported image extension: ${ext}`);
+    }
     const targetName = `pet${ext}`;
     fs.copyFileSync(imagePath, path.join(petDir, targetName));
     manifest.image = targetName;
@@ -379,10 +393,16 @@ export function addCustomPet({
     }
     const copiedStates = {};
     for (const [stateName, spec] of Object.entries(states)) {
+      if (!STATE_NAME_RE.test(stateName)) {
+        throw new Error(`Invalid state name: ${stateName}`);
+      }
       if (!spec || !spec.sprite || !fs.existsSync(spec.sprite)) {
         throw new Error(`Sprite file not found for state "${stateName}": ${spec?.sprite}`);
       }
-      const ext = path.extname(spec.sprite) || '.png';
+      const ext = (path.extname(spec.sprite) || '.png').toLowerCase();
+      if (!ALLOWED_IMAGE_EXTS.has(ext)) {
+        throw new Error(`Unsupported image extension for state "${stateName}": ${ext}`);
+      }
       const targetName = `${stateName}${ext}`;
       fs.copyFileSync(spec.sprite, path.join(petDir, targetName));
       copiedStates[stateName] = {
