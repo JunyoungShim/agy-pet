@@ -25,10 +25,17 @@ foreach ($Item in $Items) {
   $Src = Join-Path $Root $Item
   if (Test-Path $Src) {
     $Dst = Join-Path $Target $Item
-    if (Test-Path $Dst) {
-      Remove-Item -Recurse -Force $Dst
+    if (Test-Path $Src -PathType Container) {
+      New-Item -ItemType Directory -Force -Path $Dst | Out-Null
+      Copy-Item -Path (Join-Path $Src "*") -Destination $Dst -Recurse -Force
+      # Clean up any accidental nested duplicate folder from prior in-place copies
+      $Nested = Join-Path $Dst $Item
+      if (Test-Path $Nested -PathType Container) {
+        Remove-Item -Recurse -Force $Nested -ErrorAction SilentlyContinue
+      }
+    } else {
+      Copy-Item -Path $Src -Destination $Dst -Force
     }
-    Copy-Item -Recurse -Force $Src $Dst
   }
 }
 
