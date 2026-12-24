@@ -141,7 +141,7 @@ function downloadFile(urlString, destPath, options = {}) {
         parsed,
         {
           headers: {
-            'User-Agent': 'agy-pet-plugin/0.1.0',
+            'User-Agent': 'agy-pet-plugin/0.2.0',
             Accept: 'application/octet-stream',
           },
         },

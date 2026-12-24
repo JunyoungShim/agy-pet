@@ -32,7 +32,15 @@ Like Codex / ChatGPT Pets, it displays real-time agent activity on a transparent
 
 ## Quick Install (Zero Build Required)
 
-### Option 1: 1-Line Install (Recommended, No Clone Required)
+### Option 1: Antigravity CLI (Direct GitHub Install)
+
+```bash
+agy plugin install https://github.com/JunyoungShim/agy-pet
+```
+
+`agy-pet` automatically downloads the matching prebuilt overlay binary for your OS/architecture from [GitHub Releases](https://github.com/JunyoungShim/agy-pet/releases/latest) on first launch.
+
+### Option 2: 1-Line Install (No Clone Required)
 
 Downloads the plugin and the prebuilt overlay binary for your OS/architecture from [GitHub Releases](https://github.com/JunyoungShim/agy-pet/releases/latest) directly into `~/.gemini/config/plugins/agy-pet/`.
 
@@ -46,7 +54,7 @@ irm https://raw.githubusercontent.com/JunyoungShim/agy-pet/main/scripts/install.
 curl -fsSL https://raw.githubusercontent.com/JunyoungShim/agy-pet/main/scripts/install.sh | bash
 ```
 
-### Option 2: Install from Git Clone
+### Option 3: Install from Git Clone
 
 **Windows (PowerShell):**
 ```powershell

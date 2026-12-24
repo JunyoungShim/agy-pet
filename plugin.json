@@ -1,7 +1,7 @@
 {
   "name": "agy-pet",
   "displayName": "Agy Pet",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lightweight cross-platform floating desktop pet companion that reflects real-time Antigravity agent states with 4 built-in pixel pets and custom pet support.",
   "author": {
     "name": "JunyoungShim",

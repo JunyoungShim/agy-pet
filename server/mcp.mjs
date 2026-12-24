@@ -237,7 +237,7 @@ function handleMessage(msg) {
         result: {
           protocolVersion: params?.protocolVersion || '2024-11-05',
           capabilities: { tools: {} },
-          serverInfo: { name: 'agy-pet', version: '0.1.0' },
+          serverInfo: { name: 'agy-pet', version: '0.2.0' },
         },
       });
       break;
